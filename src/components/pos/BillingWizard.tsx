@@ -705,12 +705,6 @@ export function BillingWizard({
         setStepError("Please enter a valid email address.");
         return;
       }
-      if (hasEmail && !order.emailConfirmed) {
-        setStepError(
-          "Please tick the email spelling confirmation before proceeding."
-        );
-        return;
-      }
     }
 
     if (needsAdminPin && !approvalStillValid) {
@@ -1905,29 +1899,6 @@ export function BillingWizard({
                           className="w-full pl-9 pr-3 py-3 rounded-xl bg-parchment/60 border border-border-warm text-base"
                         />
                       </div>
-
-                      {order.email.trim() &&
-                        EMAIL_REGEX.test(order.email.trim()) && (
-                          <label className="flex items-start gap-2.5 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={order.emailConfirmed}
-                              onChange={(e) =>
-                                setOrder((prev) => ({
-                                  ...prev,
-                                  emailConfirmed: e.target.checked,
-                                }))
-                              }
-                              className="mt-0.5 w-4 h-4 accent-pine rounded shrink-0"
-                            />
-                            <span>
-                              Confirmed spelling:{" "}
-                              <strong className="font-mono">
-                                {order.email.trim()}
-                              </strong>
-                            </span>
-                          </label>
-                        )}
                     </div>
                   </div>
                 )}
