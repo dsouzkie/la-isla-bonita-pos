@@ -212,6 +212,9 @@ export default function PublicPreorderPage() {
         <div className="text-xs uppercase tracking-[0.2em] text-[#d4a15a] font-bold">
           Marcelino&apos;s by La Isla Bonita
         </div>
+        <p className="text-xs italic text-[#fdf9f3]/85">
+          A Dad&apos;s Love in Every Bite
+        </p>
         <h1 className="text-2xl sm:text-3xl font-bold font-serif">
           Pre-Order Your Christmas Cakes
         </h1>

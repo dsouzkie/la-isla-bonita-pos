@@ -148,7 +148,7 @@ export async function POST(req: Request) {
          <h2 style="color: #17594A; font-size: ${primaryPx}px; margin: 0 0 2px 0;">La Isla Bonita</h2>
          <div style="font-family: sans-serif; font-size: 12px; font-style: italic; color: #C85549; margin-bottom: 6px;">Cakes &amp; Gifts</div>
          <div style="color: #5C261F; font-size: ${secondaryPx}px; font-weight: bold; margin: 0 0 2px 0;">Marcelino&#39;s</div>
-         <div style="font-family: sans-serif; font-size: 10px; font-style: italic; color: #7D463E; margin-bottom: 14px;">Artisan Cakes &amp; Bakes</div>`
+         <div style="font-family: sans-serif; font-size: 10px; font-style: italic; color: #7D463E; margin-bottom: 14px;">A Dad&#39;s Love in Every Bite</div>`
       : `${logosHtml}
          <h2 style="color: ${primaryColor}; font-size: ${primaryPx}px; margin: 0 0 2px 0;">${escapeHtml(primaryName)}</h2>
          <div style="font-family: sans-serif; font-size: 12px; font-style: italic; color: #C85549; margin-bottom: 14px;">${escapeHtml(primaryScript)}</div>`;

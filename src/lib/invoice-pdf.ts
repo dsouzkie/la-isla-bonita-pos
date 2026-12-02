@@ -70,7 +70,7 @@ export const BRAND_META: Record<"la_isla_bonita" | "marcelinos", BrandMetaEntry>
   marcelinos: {
     name: "Marcelino's",
     logoPath: "/assets/brands/marcelinos.png",
-    scriptLine: "Artisan Cakes & Bakes",
+    scriptLine: "A Dad's Love in Every Bite",
     footerLine: "Thank you for visiting Marcelino's!",
     colorRGB: [92, 38, 31],
     colorHex: "#5C261F",
