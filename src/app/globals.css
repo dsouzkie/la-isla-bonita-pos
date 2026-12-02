@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+:root {
+  /* La Isla Bonita Palette (extracted from /assets/brands/la-isla-bonita.png) */
+  --parchment: #fdf9f3;        /* Soft Ivory Cream background */
+  --parchment-deep: #f4ece0;   /* Warm Sand surface */
+  --mahogany: #17594a;         /* Primary: Deep Tropical Emerald */
+  --mahogany-dark: #0f3f34;    /* Primary Dark Emerald */
+  --cranberry: #c85549;        /* Accent CTA: Hibiscus Coral */
+  --cranberry-hover: #ad4338;  /* Accent Hover */
+  --pine: #267354;             /* Success / Botanical Palm Green */
+  --gold: #d4a15a;             /* Warm Orchid / Gift Gold */
+  --espresso: #1e2421;         /* Crisp Deep Charcoal Ink */
+  --border-warm: #e5d9c8;      /* Soft Sand Border */
+
+  /* Semantic brand aliases */
+  --brand-primary: var(--mahogany);
+  --brand-accent: var(--cranberry);
+  --marcelinos-sepia: #5c261f;
+}
+
+@theme inline {
+  --color-parchment: var(--parchment);
+  --color-parchment-deep: var(--parchment-deep);
+  --color-mahogany: var(--mahogany);
+  --color-mahogany-dark: var(--mahogany-dark);
+  --color-cranberry: var(--cranberry);
+  --color-cranberry-hover: var(--cranberry-hover);
+  --color-pine: var(--pine);
+  --color-gold: var(--gold);
+  --color-espresso: var(--espresso);
+  --color-border-warm: var(--border-warm);
+  --font-serif: var(--font-playfair), Georgia, serif;
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+}
+
+html,
+body {
+  background-color: var(--parchment);
+  color: var(--espresso);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+/* ==========================================================================
+   PRINT-OPTIMIZED CSS FOR BARCODE LABELS (A4 Sticker Sheets & Thermal Rolls)
+   ========================================================================== */
+@media print {
+  @page {
+    margin: 0;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .label-sheet-page {
+    page-break-after: always;
+    break-after: page;
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+  }
+
+  .label-sheet-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+}
+
+.print-only {
+  display: none;
+}
