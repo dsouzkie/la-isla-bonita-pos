@@ -121,7 +121,7 @@ export default function DashboardPage() {
   const [compareBId, setCompareBId] = useState<string>("");
   const [compareStatsA, setCompareStatsA] = useState<BrandStatsResult | null>(null);
   const [compareStatsB, setCompareStatsB] = useState<BrandStatsResult | null>(null);
-  const [partnerCount, setPartnerCount] = useState<number>(3);
+  const [partnerCount, setPartnerCount] = useState<number>(2);
 
   const [stats, setStats] = useState<BrandStatsResult | null>(null);
   const [topProducts, setTopProducts] = useState<BrandTopProduct[]>([]);
