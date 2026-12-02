@@ -988,10 +988,15 @@ export function CustomerFlow({
             </div>
 
             {/* Screenshot Upload (Mandatory) */}
-            <div className="space-y-3">
-              <label className="block text-xs font-bold text-mahogany dark:text-gold">
-                Upload Payment Screenshot * (required to submit)
-              </label>
+            <div className="space-y-2.5">
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-mahogany dark:text-gold">
+                  Upload Payment Screenshot * (required to submit)
+                </label>
+                <p className="text-[11px] font-semibold text-wine dark:text-rose-300 bg-wine/8 dark:bg-wine/20 border border-wine/20 rounded-lg px-2.5 py-1.5">
+                  Note: Your order will not be valid if a clear payment screenshot is not uploaded.
+                </p>
+              </div>
 
               <label className="flex flex-col items-center justify-center gap-2 p-5 rounded-2xl border-2 border-dashed border-wine/40 bg-cream/60 dark:bg-white/5 cursor-pointer hover:bg-cream">
                 <Upload className="w-6 h-6 text-wine dark:text-gold" />
