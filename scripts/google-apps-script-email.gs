@@ -17,6 +17,34 @@ function doPost(e) {
   try {
     const data = JSON.parse(e.postData.contents);
 
+    // Optional: Save payment screenshot to Google Drive (public view link)
+    if (data.action === "uploadScreenshot" && data.imageBase64) {
+      const cleanB64 = data.imageBase64.indexOf(",") >= 0
+        ? data.imageBase64.split(",")[1]
+        : data.imageBase64;
+      const bytes = Utilities.base64Decode(cleanB64);
+      const mime = data.mimeType || "image/jpeg";
+      const fileName = (data.fileName || ("JR_" + Date.now())) + ".jpg";
+      const blob = Utilities.newBlob(bytes, mime, fileName);
+
+      const folderName = "La Isla Bonita Pre-Order Screenshots";
+      const folders = DriveApp.getFoldersByName(folderName);
+      const folder = folders.hasNext()
+        ? folders.next()
+        : DriveApp.createFolder(folderName);
+
+      const file = folder.createFile(blob);
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          ok: true,
+          url: "https://lh3.googleusercontent.com/d/" + file.getId(),
+          driveUrl: file.getUrl(),
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
     if (SHARED_SECRET && data.secret !== SHARED_SECRET) {
       return ContentService.createTextOutput(
         JSON.stringify({ sent: false, error: "Unauthorized secret" })

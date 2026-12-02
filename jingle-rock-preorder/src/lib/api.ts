@@ -1,0 +1,135 @@
+import { createClient } from "@supabase/supabase-js";
+
+export const SUPABASE_URL =
+  (import.meta.env.VITE_SUPABASE_URL as string | undefined) ||
+  "https://xcnfrsilfjioeczmnrqw.supabase.co";
+
+export const SUPABASE_ANON_KEY =
+  (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ||
+  "sb_publishable_KBlVW11XnV3AnUmSf4lr7w_SeQ5pRsu";
+
+export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+export interface PublicConfig {
+  discount_percent: number;
+  advance_percent: number;
+  upi_id: string;
+  payee_name: string;
+  event_name: string;
+  event_date: string;
+  event_location: string;
+  preorders_open: boolean;
+  support_phone: string;
+  products: {
+    sku: string;
+    cake_id: string;
+    name: string;
+    size_label: string;
+    original_price: number;
+    discounted_price: number;
+  }[];
+}
+
+export const FALLBACK_PUBLIC_CONFIG: PublicConfig = {
+  discount_percent: 10,
+  advance_percent: 20,
+  upi_id: "mariamosesdsouza@oksbi",
+  payee_name: "La Isla Bonita",
+  event_name: "Jingle Rock 2026",
+  event_date: "18 December 2026",
+  event_location: "St. John's Medical College and Hospital",
+  preorders_open: true,
+  support_phone: "+91 7829000325",
+  products: [],
+};
+
+export async function fetchPublicConfig(): Promise<PublicConfig> {
+  try {
+    const { data, error } = await supabase.rpc("get_jingle_rock_public_config");
+    if (error || !data) return FALLBACK_PUBLIC_CONFIG;
+    const cfg = data as PublicConfig;
+    if (!cfg.upi_id || cfg.upi_id.includes("REPLACE_WITH")) {
+      cfg.upi_id = "mariamosesdsouza@oksbi";
+    }
+    return cfg;
+  } catch {
+    return FALLBACK_PUBLIC_CONFIG;
+  }
+}
+
+function dataUrlToBlob(dataUrl: string): Blob {
+  const parts = dataUrl.split(",");
+  const mimeMatch = parts[0].match(/:(.*?);/);
+  const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+  const bstr = atob(parts[1] || "");
+  const u8 = new Uint8Array(bstr.length);
+  for (let i = 0; i < bstr.length; i++) u8[i] = bstr.charCodeAt(i);
+  return new Blob([u8], { type: mime });
+}
+
+const DRIVE_UPLOAD_URL =
+  (import.meta.env.VITE_DRIVE_UPLOAD_URL as string | undefined) || "";
+
+export async function uploadPaymentScreenshot(
+  orderTag: string,
+  dataUrl: string
+): Promise<string> {
+  // Prefer Google Drive via Apps Script if VITE_DRIVE_UPLOAD_URL is configured
+  if (DRIVE_UPLOAD_URL && DRIVE_UPLOAD_URL.startsWith("http")) {
+    const res = await fetch(DRIVE_UPLOAD_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "uploadScreenshot",
+        fileName: `${orderTag}_${Date.now()}`,
+        mimeType: "image/jpeg",
+        imageBase64: dataUrl,
+      }),
+    });
+    const parsed = (await res.json()) as { ok?: boolean; url?: string; error?: string };
+    if (!parsed.ok || !parsed.url) {
+      throw new Error(parsed.error || "Google Drive upload failed.");
+    }
+    return parsed.url;
+  }
+
+  // Fallback: Supabase Storage bucket
+  const blob = dataUrlToBlob(dataUrl);
+  const path = `${orderTag}-${Date.now()}.jpg`;
+  const { error } = await supabase.storage
+    .from("preorder-screenshots")
+    .upload(path, blob, { contentType: "image/jpeg", upsert: true });
+
+  if (error) {
+    throw new Error(`Screenshot upload failed: ${error.message}`);
+  }
+  const { data } = supabase.storage
+    .from("preorder-screenshots")
+    .getPublicUrl(path);
+  return data.publicUrl;
+}
+
+export async function callApi<T>(
+  action: string,
+  payload: Record<string, unknown> = {}
+): Promise<T> {
+  if (action === "submitOrder") {
+    const screenshotUrl = await uploadPaymentScreenshot(
+      String(payload.client_order_id || "JR"),
+      String(payload.screenshot_base64 || "")
+    );
+    const { data, error } = await supabase.rpc("submit_jingle_rock_preorder", {
+      p_items: payload.items,
+      p_customer_name: payload.customer_name,
+      p_customer_phone: payload.customer_phone,
+      p_customer_email: payload.customer_email,
+      p_notes: payload.notes || null,
+      p_upi_txn_id: payload.upi_txn_id || null,
+      p_screenshot_url: screenshotUrl,
+    });
+    if (error) throw new Error(error.message);
+    return data as T;
+  }
+
+  throw new Error(`Unsupported action: ${action}`);
+}

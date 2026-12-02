@@ -38,10 +38,14 @@ export interface PreorderRecord {
   message_on_cake: string | null;
   notes: string | null;
   status: PreorderStatus;
+  approval_status?: "PENDING_VERIFICATION" | "APPROVED" | "REJECTED" | "COMPLETED";
   discount_percent: number;
   subtotal: number;
   discount_amount: number;
   total: number;
+  advance_percent?: number;
+  advance_amount?: number;
+  balance_amount?: number;
   invoice_id: string | null;
   created_at: string;
   items: PreorderItemRecord[];

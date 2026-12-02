@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-mahogany: #5c1f24;
+  --color-mahogany-dark: #3d1216;
+  --color-wine: #7d1e2b;
+  --color-wine-hover: #641621;
+  --color-cream: #fdf8f0;
+  --color-cream-deep: #f4eadb;
+  --color-gold: #c9963b;
+  --color-pine: #1e5945;
+  --color-espresso: #261614;
+  --color-border-warm: #e6d6c3;
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+html,
+body {
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: #fdf8f0;
+  color: #261614;
+}
+
+.dark body {
+  background-color: #16100f;
+  color: #f7efe6;
+}
+
+/* Subtle snowfall in hero (disabled for prefers-reduced-motion) */
+@keyframes snowfall {
+  0% {
+    transform: translateY(-10%) translateX(0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.7;
+  }
+  85% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateY(115%) translateX(12px);
+    opacity: 0;
+  }
+}
+
+.snowflake {
+  position: absolute;
+  top: -8%;
+  color: rgba(255, 248, 235, 0.75);
+  pointer-events: none;
+  animation: snowfall linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowflake {
+    display: none;
+  }
+}
