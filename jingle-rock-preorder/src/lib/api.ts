@@ -133,6 +133,23 @@ export async function callApi<T>(
     // Fire-and-forget confirmation email via Google Apps Script (never blocks order screen)
     const result = data as Record<string, unknown>;
     if (DRIVE_UPLOAD_URL && result && result.customer_email) {
+      const rawItems = Array.isArray(result.items)
+        ? (result.items as Record<string, unknown>[])
+        : [];
+      const emailItems = rawItems.map((it) => {
+        const rawName = String(it.product_name || it.name || "Festive Cake");
+        const cleanName = rawName.replace(/\s*\((250g|500g|1kg)\)\s*$/i, "").trim();
+        const rawSize = String(it.size_label || "");
+        const sizeMatch = rawSize.match(/\b(250g|500g|1kg)\b/i) || rawName.match(/\b(250g|500g|1kg)\b/i);
+        const cleanSize = sizeMatch ? sizeMatch[1] : rawSize.replace(/\s*\(.*?\)\s*/g, "").trim();
+        return {
+          name: cleanName,
+          size_label: cleanSize || "Standard",
+          qty: Number(it.qty || 1),
+          line_total: Number(it.line_total || 0),
+        };
+      });
+
       fetch(DRIVE_UPLOAD_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -142,12 +159,12 @@ export async function callApi<T>(
           orderId: result.order_id,
           pickupPin: result.pickup_pin,
           customerName: result.customer_name,
-          items: result.items || [],
-          originalSubtotal: result.original_subtotal,
-          discountAmount: result.discount_amount,
-          discountedTotal: result.discounted_total,
-          advancePaid: result.advance_paid,
-          balanceDue: result.balance_due,
+          items: emailItems,
+          originalSubtotal: Number(result.subtotal ?? result.original_subtotal ?? 0),
+          discountAmount: Number(result.discount_amount ?? 0),
+          discountedTotal: Number(result.total ?? result.discounted_total ?? 0),
+          advancePaid: Number(result.advance_amount ?? result.advance_paid ?? 0),
+          balanceDue: Number(result.balance_amount ?? result.balance_due ?? 0),
         }),
       }).catch(() => {});
     }

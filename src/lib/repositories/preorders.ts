@@ -194,14 +194,45 @@ export async function adminListPreorders(
   if (!isSupabaseConfigured()) return [];
   const supabase = getSupabaseBrowserClient()!;
   const { data, error } = await supabase.rpc("admin_list_jingle_rock_preorders", {
-    p_status: status,
+    p_approval_status: status || null,
     p_query: query.trim(),
   });
   if (error) throw new Error(error.message);
-  return ((data as AdminPreorderRecord[]) ?? []).map((r) => ({
-    ...r,
-    items: Array.isArray(r.items) ? r.items : [],
-  }));
+  return ((data as Record<string, unknown>[]) ?? []).map((r) => {
+    const rawItems = Array.isArray(r.items)
+      ? (r.items as Record<string, unknown>[])
+      : [];
+    return {
+      id: String(r.id || ""),
+      order_id: String(r.order_id || ""),
+      pickup_pin: String(r.pickup_pin || ""),
+      created_at: String(r.created_at || ""),
+      customer_name: String(r.customer_name || ""),
+      customer_phone: String(r.customer_phone || ""),
+      customer_email: r.customer_email ? String(r.customer_email) : null,
+      notes: r.notes ? String(r.notes) : null,
+      items: rawItems.map((it) => ({
+        sku: String(it.sku || ""),
+        name: String(it.product_name || it.name || "Festive Cake"),
+        size_label: String(it.size_label || ""),
+        qty: Number(it.qty || 1),
+        original_price: Number(it.unit_price || it.original_price || 0),
+        discounted_price: Number(it.discounted_price || it.unit_price || 0),
+        line_total: Number(it.line_total || 0),
+      })),
+      original_subtotal: Number(r.subtotal ?? r.original_subtotal ?? 0),
+      discount_amount: Number(r.discount_amount ?? 0),
+      discounted_total: Number(r.total ?? r.discounted_total ?? 0),
+      advance_paid: Number(r.advance_amount ?? r.advance_paid ?? 0),
+      balance_due: Number(r.balance_amount ?? r.balance_due ?? 0),
+      upi_txn_id: r.upi_txn_id ? String(r.upi_txn_id) : null,
+      screenshot_url: r.screenshot_url ? String(r.screenshot_url) : null,
+      duplicate_flag: r.duplicate_flag ? String(r.duplicate_flag) : null,
+      approval_status: (r.status || r.approval_status || "PENDING_VERIFICATION") as AdminPreorderRecord["approval_status"],
+      pickup_status: String(r.pickup_status || "booked"),
+      reject_reason: r.reject_reason ? String(r.reject_reason) : null,
+    };
+  });
 }
 
 export async function adminApprovePreorder(id: string): Promise<void> {
