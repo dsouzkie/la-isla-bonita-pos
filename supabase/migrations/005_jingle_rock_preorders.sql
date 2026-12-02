@@ -31,6 +31,8 @@ UPDATE public.preorders
 SET balance_amount = GREATEST(0, ROUND(total - COALESCE(advance_amount, 0), 2))
 WHERE balance_amount IS NULL;
 
+CREATE SEQUENCE IF NOT EXISTS public.preorder_number_seq START 1;
+
 CREATE INDEX IF NOT EXISTS idx_preorders_approval_status
   ON public.preorders (approval_status, created_at DESC);
 

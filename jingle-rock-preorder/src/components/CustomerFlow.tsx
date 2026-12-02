@@ -20,7 +20,6 @@ import {
   Sun,
   Smartphone,
   AlertTriangle,
-  Clock,
 } from "lucide-react";
 import {
   ALL_VARIANTS,
@@ -132,7 +131,7 @@ function downloadPrintableInvoice(order: ConfirmedOrder, config: PublicConfig) {
       <tr><td>Festive Reservation Advance (${order.advance_percent}%)</td><td style="text-align:right;">${formatINR(order.advance_amount)}</td></tr>
       <tr style="font-weight:bold;color:#7d1e2b;"><td>Balance Due at Pickup</td><td style="text-align:right;">${formatINR(order.balance_amount)}</td></tr>
     </table>
-    <p style="font-family:sans-serif;font-size:11px;color:#666;text-align:center;margin-top:20px;">Status: Payment verification pending. Bring your PIN on 18 Dec to collect your order.</p>
+    <p style="font-family:sans-serif;font-size:11px;color:#666;text-align:center;margin-top:20px;">Bring your PIN on 18 Dec to collect your order at Jingle Rock 2026.</p>
     <script>window.onload=function(){window.print();};</script>
   </body></html>`);
   win.document.close();
@@ -178,7 +177,6 @@ export function CustomerFlow({
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [notes, setNotes] = useState("");
-  const [alcoholAgreed, setAlcoholAgreed] = useState(false);
   const [termsAgreed, setTermsAgreed] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -291,8 +289,8 @@ export function CustomerFlow({
       setFormError("Please enter a valid email address.");
       return;
     }
-    if (!alcoholAgreed || !termsAgreed) {
-      setFormError("Please tick both confirmation boxes to continue.");
+    if (!termsAgreed) {
+      setFormError("Please tick the pre-order terms confirmation box to continue.");
       return;
     }
     setStep("pay");
@@ -542,11 +540,6 @@ export function CustomerFlow({
                   {/* Details + Read More */}
                   <div className="p-4 sm:p-6 space-y-4">
                     <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full bg-wine/10 dark:bg-wine/30 text-wine dark:text-rose-200 text-[11px] font-bold">
-                          🍷 {cake.alcoholLabel}
-                        </span>
-                      </div>
                       <h2 className="font-serif text-2xl font-bold text-mahogany dark:text-gold leading-snug">
                         {cake.name}
                       </h2>
@@ -895,16 +888,6 @@ export function CustomerFlow({
               <label className="flex items-start gap-3 p-3 rounded-xl bg-cream dark:bg-white/5 border border-border-warm dark:border-white/15 text-xs sm:text-sm cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={alcoholAgreed}
-                  onChange={(e) => setAlcoholAgreed(e.target.checked)}
-                  className="mt-0.5 w-5 h-5 accent-wine shrink-0"
-                />
-                <span>I understand these traditional Christmas cakes contain alcohol (rum / wine).</span>
-              </label>
-
-              <label className="flex items-start gap-3 p-3 rounded-xl bg-cream dark:bg-white/5 border border-border-warm dark:border-white/15 text-xs sm:text-sm cursor-pointer">
-                <input
-                  type="checkbox"
                   checked={termsAgreed}
                   onChange={(e) => setTermsAgreed(e.target.checked)}
                   className="mt-0.5 w-5 h-5 accent-wine shrink-0"
@@ -1099,11 +1082,6 @@ export function CustomerFlow({
       {step === "done" && confirmed && (
         <main className="max-w-xl mx-auto px-3 sm:px-4 pt-6 space-y-5">
           <div className="bg-white dark:bg-[#221716] rounded-3xl border border-border-warm dark:border-white/10 p-6 text-center space-y-5 shadow-lg">
-            <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold">
-              <Clock className="w-4 h-4" />
-              <span>⏳ Payment verification pending</span>
-            </div>
-
             <div className="space-y-1">
               <h1 className="font-serif text-3xl font-bold text-mahogany dark:text-gold flex items-center justify-center gap-2">
                 <Sparkles className="w-6 h-6 text-gold" />

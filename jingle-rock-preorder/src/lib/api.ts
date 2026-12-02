@@ -129,6 +129,29 @@ export async function callApi<T>(
       p_screenshot_url: screenshotUrl,
     });
     if (error) throw new Error(error.message);
+
+    // Fire-and-forget confirmation email via Google Apps Script (never blocks order screen)
+    const result = data as Record<string, unknown>;
+    if (DRIVE_UPLOAD_URL && result && result.customer_email) {
+      fetch(DRIVE_UPLOAD_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "sendPreorderEmail",
+          to: result.customer_email,
+          orderId: result.order_id,
+          pickupPin: result.pickup_pin,
+          customerName: result.customer_name,
+          items: result.items || [],
+          originalSubtotal: result.original_subtotal,
+          discountAmount: result.discount_amount,
+          discountedTotal: result.discounted_total,
+          advancePaid: result.advance_paid,
+          balanceDue: result.balance_due,
+        }),
+      }).catch(() => {});
+    }
+
     return data as T;
   }
 
