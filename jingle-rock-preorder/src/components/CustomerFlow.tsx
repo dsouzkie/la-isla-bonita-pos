@@ -177,7 +177,6 @@ export function CustomerFlow({
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [notes, setNotes] = useState("");
-  const [termsAgreed, setTermsAgreed] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   // Payment step
@@ -287,10 +286,6 @@ export function CustomerFlow({
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
       setFormError("Please enter a valid email address.");
-      return;
-    }
-    if (!termsAgreed) {
-      setFormError("Please tick the pre-order terms confirmation box to continue.");
       return;
     }
     setStep("pay");
@@ -882,22 +877,6 @@ export function CustomerFlow({
                   className="w-full p-3 rounded-xl bg-cream dark:bg-white/5 border border-border-warm dark:border-white/15 text-base"
                 />
               </div>
-            </div>
-
-            <div className="space-y-2.5 pt-1">
-              <label className="flex items-start gap-3 p-3 rounded-xl bg-cream dark:bg-white/5 border border-border-warm dark:border-white/15 text-xs sm:text-sm cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={termsAgreed}
-                  onChange={(e) => setTermsAgreed(e.target.checked)}
-                  className="mt-0.5 w-5 h-5 accent-wine shrink-0"
-                />
-                <span>
-                  I agree to the pre-order terms (pick up on 18 Dec at Jingle
-                  Rock 2026, St. John&apos;s Medical College and Hospital, and
-                  pay the remaining balance at the stall).
-                </span>
-              </label>
             </div>
 
             {/* Read-only Order Summary */}
