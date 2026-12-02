@@ -43,6 +43,11 @@ interface SendInvoiceBody {
 }
 
 const SECONDARY_BRAND_SCALE = 0.6;
+const ORDER_CONTACT_PHONE = "+91 7829000325";
+const ORDER_CONTACT_WHATSAPP = "https://wa.me/917829000325";
+const ORDER_WEBSITE_URL =
+  process.env.NEXT_PUBLIC_ORDER_WEBSITE_URL ||
+  "https://order.laislabonita.example.com";
 
 export async function POST(req: Request) {
   try {
@@ -94,12 +99,13 @@ export async function POST(req: Request) {
     const primaryName = "La Isla Bonita";
     const primaryScript = "Cakes & Gifts";
     const primaryColor = "#17594A";
-    const fromBrandName = showDual
+    const fromBrandName = "La Isla Bonita";
+    const subjectBrandName = showDual
       ? "La Isla Bonita & Marcelino's"
       : primaryName;
     const defaultFooter = showDual
-      ? "Thank you for visiting La Isla Bonita & Marcelino's!"
-      : "Thank you for visiting La Isla Bonita!";
+      ? "Merry Christmas! Thank you for visiting La Isla Bonita & Marcelino's!"
+      : "Merry Christmas! Thank you for visiting La Isla Bonita!";
 
     const safeInvNo = escapeHtml(invoiceNumber);
     const safeCustomer = escapeHtml(customerName);
@@ -107,26 +113,78 @@ export async function POST(req: Request) {
     const primaryPx = 22;
     const secondaryPx = Math.round(primaryPx * SECONDARY_BRAND_SCALE);
 
+    // Resolve absolute logo URLs from request origin
+    const reqOrigin =
+      req.headers.get("origin") ||
+      (() => {
+        try {
+          return new URL(req.url).origin;
+        } catch {
+          return "";
+        }
+      })();
+    const libLogoUrl = reqOrigin
+      ? `${reqOrigin}/assets/brands/la-isla-bonita.png`
+      : "";
+    const mrcLogoUrl = reqOrigin
+      ? `${reqOrigin}/assets/brands/marcelinos.png`
+      : "";
+    const primaryLogoPx = 72;
+    const secondaryLogoPx = Math.round(primaryLogoPx * SECONDARY_BRAND_SCALE);
+
+    const logosHtml = libLogoUrl
+      ? showDual
+        ? `<div style="margin-bottom: 12px;">
+             <img src="${escapeHtml(libLogoUrl)}" alt="La Isla Bonita" width="${primaryLogoPx}" height="${primaryLogoPx}" style="width:${primaryLogoPx}px;height:${primaryLogoPx}px;border-radius:50%;object-fit:cover;vertical-align:middle;border:2px solid #D4A15A;" />
+             <img src="${escapeHtml(mrcLogoUrl)}" alt="Marcelino's" width="${secondaryLogoPx}" style="width:${secondaryLogoPx}px;height:auto;vertical-align:middle;margin-left:10px;" />
+           </div>`
+        : `<div style="margin-bottom: 12px;">
+             <img src="${escapeHtml(libLogoUrl)}" alt="La Isla Bonita" width="${primaryLogoPx}" height="${primaryLogoPx}" style="width:${primaryLogoPx}px;height:${primaryLogoPx}px;border-radius:50%;object-fit:cover;border:2px solid #D4A15A;" />
+           </div>`
+      : "";
+
     const headerHtml = showDual
-      ? `<h2 style="color: #17594A; font-size: ${primaryPx}px; margin: 0 0 2px 0;">La Isla Bonita</h2>
+      ? `${logosHtml}
+         <h2 style="color: #17594A; font-size: ${primaryPx}px; margin: 0 0 2px 0;">La Isla Bonita</h2>
          <div style="font-family: sans-serif; font-size: 12px; font-style: italic; color: #C85549; margin-bottom: 6px;">Cakes &amp; Gifts</div>
          <div style="color: #5C261F; font-size: ${secondaryPx}px; font-weight: bold; margin: 0 0 2px 0;">Marcelino&#39;s</div>
-         <div style="font-family: sans-serif; font-size: 10px; font-style: italic; color: #7D463E; margin-bottom: 12px;">Artisan Cakes &amp; Bakes</div>`
-      : `<h2 style="color: ${primaryColor}; font-size: ${primaryPx}px; margin: 0 0 2px 0;">${escapeHtml(primaryName)}</h2>
-         <div style="font-family: sans-serif; font-size: 12px; font-style: italic; color: #C85549; margin-bottom: 12px;">${escapeHtml(primaryScript)}</div>`;
+         <div style="font-family: sans-serif; font-size: 10px; font-style: italic; color: #7D463E; margin-bottom: 14px;">Artisan Cakes &amp; Bakes</div>`
+      : `${logosHtml}
+         <h2 style="color: ${primaryColor}; font-size: ${primaryPx}px; margin: 0 0 2px 0;">${escapeHtml(primaryName)}</h2>
+         <div style="font-family: sans-serif; font-size: 12px; font-style: italic; color: #C85549; margin-bottom: 14px;">${escapeHtml(primaryScript)}</div>`;
 
-    const subject = `Your ${fromBrandName} Invoice ${invoiceNumber}`;
+    const subject = `Merry Christmas! Your ${subjectBrandName} Invoice ${invoiceNumber}`;
+    const safeOrderUrl = escapeHtml(ORDER_WEBSITE_URL);
     const html = `
-      <div style="font-family: Georgia, serif; max-width: 560px; margin: 0 auto; padding: 24px; background: #FDF9F3; border: 1px solid #E5D6C1; border-radius: 12px; color: #1E2421;">
-        ${headerHtml}
-        <p style="font-family: sans-serif; font-size: 14px;">Hi ${safeCustomer},</p>
-        <p style="font-family: sans-serif; font-size: 14px;">
-          Thank you for shopping with us! Please find your invoice
-          <strong>${safeInvNo}</strong> for
-          <strong>₹${finalTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</strong>
-          attached as a PDF.
+      <div style="font-family: Georgia, serif; max-width: 560px; margin: 0 auto; padding: 26px; background: #FDF9F3; border: 1px solid #E5D6C1; border-radius: 14px; color: #1E2421;">
+        <div style="text-align: center; border-bottom: 1px solid #E5D6C1; padding-bottom: 14px; margin-bottom: 18px;">
+          ${headerHtml}
+        </div>
+        <p style="font-family: sans-serif; font-size: 15px; margin: 0 0 10px 0;">
+          Hi ${safeCustomer},
         </p>
-        <p style="font-family: sans-serif; font-size: 13px; color: ${primaryColor}; margin-top: 20px;">
+        <p style="font-family: sans-serif; font-size: 14px; line-height: 1.6; margin: 0 0 12px 0;">
+          <strong>Merry Christmas!</strong> Thank you so much for purchasing from us.
+          Here is your invoice <strong>${safeInvNo}</strong> for
+          <strong>₹${finalTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</strong>, attached as a PDF.
+        </p>
+        <div style="font-family: sans-serif; font-size: 13.5px; line-height: 1.6; background: #FFFFFF; border: 1px solid #E5D6C1; border-radius: 10px; padding: 14px; margin: 16px 0;">
+          <p style="margin: 0 0 8px 0; color: #17594A; font-weight: bold;">
+            Loved your treats and want to place more orders?
+          </p>
+          <p style="margin: 0 0 10px 0;">
+            Call or WhatsApp us at
+            <a href="${ORDER_CONTACT_WHATSAPP}" style="color: #C85549; font-weight: bold; text-decoration: none;">${ORDER_CONTACT_PHONE}</a>
+            or order online directly on our website:
+          </p>
+          <a href="${safeOrderUrl}" style="display: inline-block; background: #17594A; color: #FFFFFF; font-weight: bold; font-size: 13px; padding: 10px 18px; border-radius: 8px; text-decoration: none;">
+            Order Online — La Isla Bonita
+          </a>
+          <p style="margin: 8px 0 0 0; font-size: 11px; color: #666;">
+            ${safeOrderUrl}
+          </p>
+        </div>
+        <p style="font-family: sans-serif; font-size: 13px; color: ${primaryColor}; margin-top: 18px; text-align: center;">
           ${safeFooter}
         </p>
       </div>

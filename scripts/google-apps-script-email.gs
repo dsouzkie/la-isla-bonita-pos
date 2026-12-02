@@ -24,7 +24,7 @@ function doPost(e) {
     }
 
     const options = {
-      name: data.fromName || "La Isla Bonita",
+      name: "La Isla Bonita",
       htmlBody: data.html || "",
     };
 
