@@ -437,42 +437,42 @@ export function CustomerFlow({
               </span>
             ))}
 
-            <div className="relative z-10 flex items-center justify-center gap-3">
+            <div className="relative z-10 flex items-center justify-center gap-2.5">
               <img
                 src="/images/la-isla-bonita.png"
                 alt="La Isla Bonita"
-                className="w-16 h-16 rounded-full object-cover border-2 border-gold shadow-md bg-cream"
+                className="w-12 h-12 sm:w-14 sm:h-14 rounded-full object-cover border-2 border-gold shadow-md bg-cream"
               />
               <img
                 src="/images/marcelinos.png"
                 alt="Marcelino's"
-                className="h-12 w-auto object-contain rounded-lg bg-cream/95 p-1 shadow-sm"
+                className="h-9 sm:h-11 w-auto object-contain rounded-lg bg-cream/95 p-1 shadow-sm"
               />
             </div>
 
-            <div className="relative z-10 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gold/25 border border-gold/60 text-gold text-xs font-extrabold">
+            <div className="relative z-10 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/25 border border-gold/60 text-gold text-[11px] font-extrabold">
               <span>🎄 Pre-order exclusive: Flat {config.discount_percent}% OFF on everything</span>
             </div>
 
-            <h1 className="relative z-10 font-serif text-3xl sm:text-4xl font-bold leading-tight">
+            <h1 className="relative z-10 font-serif text-2xl sm:text-3xl font-bold leading-tight">
               Marcelino&apos;s Festive Cakes by La Isla Bonita
             </h1>
 
-            <p className="relative z-10 text-xs sm:text-sm text-cream/90 flex items-center justify-center gap-1.5 flex-wrap">
-              <MapPin className="w-4 h-4 text-gold shrink-0" />
+            <p className="relative z-10 text-xs text-cream/90 flex items-center justify-center gap-1.5 flex-wrap">
+              <MapPin className="w-3.5 h-3.5 text-gold shrink-0" />
               <span>
                 Pick up at our stall, <strong>{config.event_name}</strong> •{" "}
                 <strong>18 Dec</strong> • {config.event_location}
               </span>
             </p>
 
-            <div className="relative z-10 pt-1">
+            <div className="relative z-10 pt-0.5">
               <button
                 type="button"
                 onClick={() =>
                   catalogRef.current?.scrollIntoView({ behavior: "smooth" })
                 }
-                className="w-full sm:w-auto px-7 py-3.5 min-h-[48px] rounded-2xl bg-gold hover:bg-amber-500 text-espresso font-extrabold text-sm sm:text-base shadow-lg cursor-pointer"
+                className="w-full sm:w-auto px-5 py-2.5 min-h-[42px] rounded-xl bg-gold hover:bg-amber-500 text-espresso font-extrabold text-sm shadow-md cursor-pointer"
               >
                 Pre-Order Now &amp; Save {config.discount_percent}% ↓
               </button>
@@ -480,26 +480,26 @@ export function CustomerFlow({
           </section>
 
           {/* Catalog Cards (2 Cakes x 3 Sizes) */}
-          <section ref={catalogRef} className="space-y-6">
+          <section ref={catalogRef} className="space-y-4">
             {CAKES_CATALOG.map((cake: CakeProduct) => {
               const curIdx = photoIdx[cake.id] ?? 0;
               const isExpanded = Boolean(expandedDesc[cake.id]);
               return (
                 <article
                   key={cake.id}
-                  className="bg-white dark:bg-[#221716] rounded-3xl border border-border-warm dark:border-white/10 overflow-hidden shadow-md"
+                  className="bg-white dark:bg-[#221716] rounded-2xl border border-border-warm dark:border-white/10 overflow-hidden shadow-sm"
                 >
                   {/* Photo Carousel */}
-                  <div className="relative bg-cream-deep dark:bg-black/30 aspect-[4/3] sm:aspect-[16/10] overflow-hidden">
+                  <div className="relative bg-cream-deep dark:bg-black/30 aspect-[16/10] overflow-hidden">
                     <img
                       src={cake.images[curIdx]}
                       alt={cake.name}
                       className="w-full h-full object-cover"
                     />
-                    <div className="absolute top-3 left-3 px-3 py-1 rounded-full bg-gold text-espresso text-xs font-extrabold shadow-md">
+                    <div className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-gold text-espresso text-[11px] font-extrabold shadow-sm">
                       {config.discount_percent}% OFF
                     </div>
-                    <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-espresso/75 text-cream text-[11px] font-semibold">
+                    <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-espresso/75 text-cream text-[10px] font-semibold">
                       {curIdx + 1} / {cake.images.length}
                     </div>
                     <button
@@ -513,9 +513,9 @@ export function CustomerFlow({
                             cake.images.length,
                         }))
                       }
-                      className="absolute left-2.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/85 text-espresso flex items-center justify-center shadow-md cursor-pointer"
+                      className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/85 text-espresso flex items-center justify-center shadow-sm cursor-pointer"
                     >
-                      <ChevronLeft className="w-5 h-5" />
+                      <ChevronLeft className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
@@ -526,19 +526,19 @@ export function CustomerFlow({
                           [cake.id]: (curIdx + 1) % cake.images.length,
                         }))
                       }
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/85 text-espresso flex items-center justify-center shadow-md cursor-pointer"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/85 text-espresso flex items-center justify-center shadow-sm cursor-pointer"
                     >
-                      <ChevronRight className="w-5 h-5" />
+                      <ChevronRight className="w-4 h-4" />
                     </button>
                   </div>
 
                   {/* Details + Read More */}
-                  <div className="p-4 sm:p-6 space-y-4">
-                    <div className="space-y-1.5">
-                      <h2 className="font-serif text-2xl font-bold text-mahogany dark:text-gold leading-snug">
+                  <div className="p-3.5 sm:p-5 space-y-2.5">
+                    <div className="space-y-0.5">
+                      <h2 className="font-serif text-xl sm:text-2xl font-bold text-mahogany dark:text-gold leading-snug">
                         {cake.name}
                       </h2>
-                      <p className="text-xs sm:text-sm font-medium text-pine dark:text-emerald-300">
+                      <p className="text-xs font-medium text-pine dark:text-emerald-300">
                         {cake.subLabel}
                       </p>
                     </div>
@@ -597,25 +597,22 @@ export function CustomerFlow({
                         return (
                           <div
                             key={v.sku}
-                            className="py-3.5 flex items-center justify-between gap-2.5"
+                            className="py-2.5 flex items-center justify-between gap-2"
                           >
                             <div className="min-w-0 space-y-0.5">
-                              <div className="font-bold text-sm sm:text-base">
+                              <div className="font-bold text-sm">
                                 {v.shortSize}
                               </div>
                               <div className="flex flex-wrap items-baseline gap-1.5">
-                                <span className="text-xs line-through text-espresso/50 dark:text-white/45">
+                                <span className="text-[11px] line-through text-espresso/50 dark:text-white/45">
                                   {formatINR(orig)}
                                 </span>
-                                <span className="text-lg font-extrabold text-wine dark:text-gold">
+                                <span className="text-base font-extrabold text-wine dark:text-gold">
                                   {formatINR(disc)}
                                 </span>
                                 <span className="px-1.5 py-0.5 rounded bg-pine/15 text-pine dark:text-emerald-300 text-[10px] font-extrabold">
-                                  {config.discount_percent}% OFF
+                                  Save {formatINR(save)}
                                 </span>
-                              </div>
-                              <div className="text-[11px] font-semibold text-pine dark:text-emerald-300">
-                                You save {formatINR(save)}
                               </div>
                             </div>
 
@@ -624,30 +621,30 @@ export function CustomerFlow({
                                 type="button"
                                 disabled={!config.preorders_open}
                                 onClick={() => setQty(v.sku, 1)}
-                                className="min-w-[96px] min-h-[48px] px-4 rounded-xl bg-mahogany hover:bg-wine text-cream font-bold text-sm shadow-sm disabled:opacity-40 cursor-pointer shrink-0"
+                                className="min-w-[78px] min-h-[38px] px-3 rounded-lg bg-mahogany hover:bg-wine text-cream font-bold text-xs shadow-xs disabled:opacity-40 cursor-pointer shrink-0"
                               >
                                 + Add
                               </button>
                             ) : (
-                              <div className="inline-flex items-center gap-1.5 shrink-0">
+                              <div className="inline-flex items-center gap-1 shrink-0">
                                 <button
                                   type="button"
                                   onClick={() => setQty(v.sku, qty - 1)}
-                                  className="w-12 h-12 rounded-xl border border-border-warm dark:border-white/20 bg-cream dark:bg-white/10 flex items-center justify-center cursor-pointer"
+                                  className="w-9 h-9 rounded-lg border border-border-warm dark:border-white/20 bg-cream dark:bg-white/10 flex items-center justify-center cursor-pointer"
                                   aria-label="Decrease quantity"
                                 >
-                                  <Minus className="w-4 h-4" />
+                                  <Minus className="w-3.5 h-3.5" />
                                 </button>
-                                <span className="w-7 text-center font-extrabold text-base">
+                                <span className="w-6 text-center font-extrabold text-sm">
                                   {qty}
                                 </span>
                                 <button
                                   type="button"
                                   onClick={() => setQty(v.sku, qty + 1)}
-                                  className="w-12 h-12 rounded-xl bg-wine text-white flex items-center justify-center cursor-pointer"
+                                  className="w-9 h-9 rounded-lg bg-wine text-white flex items-center justify-center cursor-pointer"
                                   aria-label="Increase quantity"
                                 >
-                                  <Plus className="w-4 h-4" />
+                                  <Plus className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             )}
@@ -925,12 +922,12 @@ export function CustomerFlow({
             <span>Back to Details</span>
           </button>
 
-          <div className="bg-white dark:bg-[#221716] rounded-3xl border border-border-warm dark:border-white/10 p-5 space-y-5 shadow-sm">
+          <div className="bg-white dark:bg-[#221716] rounded-2xl border border-border-warm dark:border-white/10 p-3.5 sm:p-5 space-y-3.5 shadow-sm">
             <div className="text-center space-y-1">
-              <span className="inline-block px-3 py-1 rounded-full bg-gold/25 text-mahogany dark:text-gold text-xs font-extrabold">
+              <span className="inline-block px-2.5 py-0.5 rounded-full bg-gold/25 text-mahogany dark:text-gold text-[11px] font-extrabold">
                 Festive Reservation Advance ({config.advance_percent}%)
               </span>
-              <h1 className="font-serif text-2xl sm:text-3xl font-bold text-mahogany dark:text-gold">
+              <h1 className="font-serif text-xl sm:text-2xl font-bold text-mahogany dark:text-gold">
                 Pay {formatINR(pricing.advance)} to lock your order
               </h1>
               <p className="text-xs opacity-75">
@@ -940,15 +937,15 @@ export function CustomerFlow({
             </div>
 
             {/* Dynamic UPI QR */}
-            <div className="flex flex-col items-center gap-3 p-4 rounded-2xl bg-cream dark:bg-white/5 border border-border-warm dark:border-white/10">
+            <div className="flex flex-col items-center gap-2.5 p-3 rounded-xl bg-cream dark:bg-white/5 border border-border-warm dark:border-white/10">
               {qrUrl ? (
                 <img
                   src={qrUrl}
                   alt={`UPI QR for ${formatINR(pricing.advance)}`}
-                  className="w-56 h-56 rounded-2xl bg-white p-2 border border-border-warm shadow-sm"
+                  className="w-44 h-44 sm:w-52 sm:h-52 rounded-xl bg-white p-1.5 border border-border-warm shadow-xs"
                 />
               ) : (
-                <div className="w-56 h-56 rounded-2xl bg-white/50 flex items-center justify-center text-xs">
+                <div className="w-44 h-44 sm:w-52 sm:h-52 rounded-xl bg-white/50 flex items-center justify-center text-xs">
                   Generating QR…
                 </div>
               )}
@@ -956,6 +953,9 @@ export function CustomerFlow({
               <div className="text-center text-xs space-y-1">
                 <div className="font-bold text-mahogany dark:text-gold">
                   Payee: {config.payee_name}
+                </div>
+                <div className="text-[11px] opacity-70">
+                  UPI app may show banking name: <strong>Maria Sheetal</strong>
                 </div>
                 <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-black/30 border border-border-warm dark:border-white/15 font-mono text-xs">
                   <span>{config.upi_id}</span>

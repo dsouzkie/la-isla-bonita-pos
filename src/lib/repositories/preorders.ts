@@ -155,3 +155,71 @@ export async function completePreorderPickup(input: {
   }
   return fullInv as Invoice;
 }
+
+export interface AdminPreorderRecord {
+  id: string;
+  order_id: string;
+  pickup_pin: string;
+  created_at: string;
+  customer_name: string;
+  customer_phone: string;
+  customer_email: string | null;
+  notes: string | null;
+  items: {
+    sku: string;
+    name: string;
+    size_label: string;
+    qty: number;
+    original_price: number;
+    discounted_price: number;
+    line_total: number;
+  }[];
+  original_subtotal: number;
+  discount_amount: number;
+  discounted_total: number;
+  advance_paid: number;
+  balance_due: number;
+  upi_txn_id: string | null;
+  screenshot_url: string | null;
+  duplicate_flag: string | null;
+  approval_status: "PENDING_VERIFICATION" | "APPROVED" | "REJECTED" | "COMPLETED";
+  pickup_status: string;
+  reject_reason: string | null;
+}
+
+export async function adminListPreorders(
+  status = "PENDING_VERIFICATION",
+  query = ""
+): Promise<AdminPreorderRecord[]> {
+  if (!isSupabaseConfigured()) return [];
+  const supabase = getSupabaseBrowserClient()!;
+  const { data, error } = await supabase.rpc("admin_list_jingle_rock_preorders", {
+    p_status: status,
+    p_query: query.trim(),
+  });
+  if (error) throw new Error(error.message);
+  return ((data as AdminPreorderRecord[]) ?? []).map((r) => ({
+    ...r,
+    items: Array.isArray(r.items) ? r.items : [],
+  }));
+}
+
+export async function adminApprovePreorder(id: string): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const supabase = getSupabaseBrowserClient()!;
+  const { error } = await supabase.rpc("admin_approve_preorder", { p_id: id });
+  if (error) throw new Error(error.message);
+}
+
+export async function adminRejectPreorder(
+  id: string,
+  reason: string
+): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const supabase = getSupabaseBrowserClient()!;
+  const { error } = await supabase.rpc("admin_reject_preorder", {
+    p_id: id,
+    p_reason: reason,
+  });
+  if (error) throw new Error(error.message);
+}

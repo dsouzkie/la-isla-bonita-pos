@@ -14,6 +14,9 @@ import {
   ChefHat,
   X,
   AlertCircle,
+  AlertTriangle,
+  ShieldCheck,
+  ExternalLink,
   Printer,
 } from "lucide-react";
 import { jsPDF } from "jspdf";
@@ -22,15 +25,27 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { useIsLaptop } from "@/lib/use-device";
 import { listProducts } from "@/lib/repositories/products";
 import {
+  adminApprovePreorder,
+  adminListPreorders,
+  adminRejectPreorder,
   createStaffPreorder,
   findPreorders,
   updatePreorderStatus,
+  type AdminPreorderRecord,
   type PreorderRecord,
 } from "@/lib/repositories/preorders";
 import { formatINR } from "@/lib/sku";
 import type { Product } from "@/types/database";
 
-type ViewTab = "today" | "tomorrow" | "active" | "closed" | "bake";
+type ViewTab = "verify" | "today" | "tomorrow" | "active" | "closed" | "bake";
+
+const REJECT_REASONS = [
+  "Payment not received",
+  "Amount mismatch",
+  "Unclear / invalid screenshot",
+  "Duplicate order",
+  "Other",
+];
 
 function isoDateOffset(days: number): string {
   const d = new Date();
@@ -43,10 +58,16 @@ export default function PreordersPage() {
   const { isLaptop } = useIsLaptop();
 
   const [orders, setOrders] = useState<PreorderRecord[]>([]);
+  const [pendingApprovals, setPendingApprovals] = useState<AdminPreorderRecord[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<ViewTab>("today");
+  const [tab, setTab] = useState<ViewTab>("active");
+  const [didAutoSelectVerify, setDidAutoSelectVerify] = useState(false);
   const [search, setSearch] = useState("");
+  const [busyVerifyId, setBusyVerifyId] = useState<string | null>(null);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<AdminPreorderRecord | null>(null);
+  const [rejectReason, setRejectReason] = useState(REJECT_REASONS[0]);
   const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
@@ -69,12 +90,18 @@ export default function PreordersPage() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [po, prods] = await Promise.all([
+      const [po, prods, pending] = await Promise.all([
         findPreorders(""),
         listProducts(false),
+        isAdmin ? adminListPreorders("PENDING_VERIFICATION", "") : Promise.resolve([]),
       ]);
       setOrders(po);
       setProducts(prods);
+      setPendingApprovals(pending);
+      if (isAdmin && !didAutoSelectVerify && pending.length > 0) {
+        setTab("verify");
+        setDidAutoSelectVerify(true);
+      }
     } catch (err) {
       setToast({
         type: "err",
@@ -83,7 +110,49 @@ export default function PreordersPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isAdmin, didAutoSelectVerify]);
+
+  const handleApprovePreorder = async (order: AdminPreorderRecord) => {
+    setBusyVerifyId(order.id);
+    setToast(null);
+    try {
+      await adminApprovePreorder(order.id);
+      setToast({
+        type: "ok",
+        text: `Approved ${order.order_id} (PIN ${order.pickup_pin}) — now live in POS Pickup tab!`,
+      });
+      await loadAll();
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err instanceof Error ? err.message : "Failed to approve pre-order.",
+      });
+    } finally {
+      setBusyVerifyId(null);
+    }
+  };
+
+  const handleConfirmRejectPreorder = async () => {
+    if (!rejectTarget) return;
+    setBusyVerifyId(rejectTarget.id);
+    setToast(null);
+    try {
+      await adminRejectPreorder(rejectTarget.id, rejectReason);
+      setToast({
+        type: "ok",
+        text: `Rejected ${rejectTarget.order_id} (${rejectReason}).`,
+      });
+      setRejectTarget(null);
+      await loadAll();
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err instanceof Error ? err.message : "Failed to reject pre-order.",
+      });
+    } finally {
+      setBusyVerifyId(null);
+    }
+  };
 
   useEffect(() => {
     loadAll();
@@ -328,11 +397,36 @@ export default function PreordersPage() {
 
         {/* Filter Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setTab("verify")}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer ${
+                tab === "verify"
+                  ? "bg-cranberry text-white shadow-xs"
+                  : "bg-white border border-cranberry/40 text-cranberry hover:bg-cranberry/5"
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Verify Payments</span>
+              {pendingApprovals.length > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                    tab === "verify"
+                      ? "bg-white text-cranberry"
+                      : "bg-cranberry text-white"
+                  }`}
+                >
+                  {pendingApprovals.length}
+                </span>
+              )}
+            </button>
+          )}
           {(
             [
+              { id: "active", label: "Approved / Open" },
               { id: "today", label: "Pickups Today" },
               { id: "tomorrow", label: "Tomorrow" },
-              { id: "active", label: "All Open" },
               { id: "bake", label: "Bake Sheet" },
               { id: "closed", label: "Completed / Cancelled" },
             ] as const
@@ -352,7 +446,180 @@ export default function PreordersPage() {
           ))}
         </div>
 
-        {tab === "bake" ? (
+        {tab === "verify" && isAdmin ? (
+          <div className="space-y-4">
+            {loading ? (
+              <div className="bg-white rounded-2xl border border-border-warm p-10 text-center text-sm text-espresso/60">
+                Loading pending pre-orders…
+              </div>
+            ) : pendingApprovals.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-border-warm p-10 text-center space-y-2">
+                <CheckCircle2 className="w-10 h-10 text-pine mx-auto" />
+                <div className="font-serif text-lg font-bold text-mahogany">
+                  All Caught Up!
+                </div>
+                <p className="text-xs text-espresso/65">
+                  No pre-orders waiting for payment verification right now.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {pendingApprovals.map((po) => {
+                  const busy = busyVerifyId === po.id;
+                  return (
+                    <div
+                      key={po.id}
+                      className="bg-white rounded-2xl border border-border-warm p-4 space-y-3 shadow-xs"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-extrabold text-sm text-mahogany">
+                              {po.order_id}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-mono text-xs font-extrabold">
+                              PIN {po.pickup_pin}
+                            </span>
+                          </div>
+                          <div className="font-bold text-base text-espresso mt-0.5">
+                            {po.customer_name}
+                          </div>
+                          <div className="text-xs text-espresso/70">
+                            {po.customer_phone}
+                            {po.customer_email ? ` · ${po.customer_email}` : ""}
+                          </div>
+                          <div className="text-[11px] text-espresso/50 mt-0.5">
+                            {new Date(po.created_at).toLocaleString("en-IN", {
+                              day: "2-digit",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-[11px] uppercase tracking-wider text-espresso/55 font-bold">
+                            20% Advance
+                          </div>
+                          <div className="font-mono font-extrabold text-lg text-pine">
+                            {formatINR(po.advance_paid)}
+                          </div>
+                          <div className="text-[11px] text-cranberry font-bold">
+                            Bal: {formatINR(po.balance_due)}
+                          </div>
+                        </div>
+                      </div>
+
+                      {po.duplicate_flag && (
+                        <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold flex items-center gap-2">
+                          <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
+                          <span>{po.duplicate_flag}</span>
+                        </div>
+                      )}
+
+                      <div className="p-2.5 rounded-xl bg-parchment border border-border-warm text-xs space-y-1">
+                        {po.items.map((it, idx) => (
+                          <div
+                            key={`${po.id}-${it.sku}-${idx}`}
+                            className="flex justify-between gap-2"
+                          >
+                            <span className="font-medium text-espresso">
+                              {it.name}{" "}
+                              {it.size_label ? `(${it.size_label})` : ""} ×{" "}
+                              {it.qty}
+                            </span>
+                            <span className="font-mono font-bold text-mahogany shrink-0">
+                              {formatINR(it.line_total)}
+                            </span>
+                          </div>
+                        ))}
+                        <div className="pt-1 mt-1 border-t border-border-warm flex justify-between font-bold">
+                          <span>Total (after 10% off)</span>
+                          <span className="font-mono">
+                            {formatINR(po.discounted_total)}
+                          </span>
+                        </div>
+                        {po.upi_txn_id && (
+                          <div className="text-[11px] text-espresso/70 pt-0.5">
+                            UTR: <strong className="font-mono">{po.upi_txn_id}</strong>
+                          </div>
+                        )}
+                        {po.notes && (
+                          <div className="text-[11px] text-espresso/70">
+                            Note: {po.notes}
+                          </div>
+                        )}
+                      </div>
+
+                      {po.screenshot_url ? (
+                        <div className="space-y-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setLightboxUrl(po.screenshot_url)}
+                            className="w-full rounded-xl overflow-hidden border border-border-warm bg-parchment-deep/50 p-1.5 hover:border-cranberry transition-colors cursor-pointer"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={po.screenshot_url}
+                              alt={`Payment proof for ${po.order_id}`}
+                              className="max-h-56 mx-auto rounded-lg object-contain"
+                            />
+                          </button>
+                          <div className="flex items-center justify-between text-[11px]">
+                            <button
+                              type="button"
+                              onClick={() => setLightboxUrl(po.screenshot_url)}
+                              className="text-cranberry font-bold hover:underline cursor-pointer"
+                            >
+                              Tap screenshot to zoom
+                            </button>
+                            <a
+                              href={po.screenshot_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-espresso/70 hover:text-mahogany font-semibold"
+                            >
+                              <span>Open in tab</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="p-3 rounded-xl bg-cranberry/10 text-cranberry text-xs font-bold">
+                          No screenshot uploaded.
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleApprovePreorder(po)}
+                          className="py-2.5 px-3 rounded-xl bg-pine hover:bg-pine/90 text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>{busy ? "Working…" : "Approve"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            setRejectReason(REJECT_REASONS[0]);
+                            setRejectTarget(po);
+                          }}
+                          className="py-2.5 px-3 rounded-xl bg-white border border-cranberry/40 text-cranberry hover:bg-cranberry/5 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                        >
+                          <XCircle className="w-4 h-4" />
+                          <span>Reject</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : tab === "bake" ? (
           <div className="space-y-4">
             {bakeSheet.length === 0 ? (
               <div className="bg-white rounded-2xl border border-border-warm p-10 text-center text-sm text-espresso/60">
@@ -749,6 +1016,84 @@ export default function PreordersPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Full-Screen Payment Screenshot Lightbox */}
+      {lightboxUrl && (
+        <div
+          onClick={() => setLightboxUrl(null)}
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxUrl(null)}
+            className="absolute top-4 right-4 p-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+            aria-label="Close"
+          >
+            <X className="w-6 h-6" />
+          </button>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={lightboxUrl}
+            alt="Payment screenshot full screen"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] max-w-[95vw] rounded-2xl object-contain shadow-2xl"
+          />
+        </div>
+      )}
+
+      {/* Reject Pre-Order Modal */}
+      {rejectTarget && (
+        <div className="fixed inset-0 z-50 bg-espresso/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-parchment w-full max-w-md rounded-2xl border border-border-warm shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 bg-cranberry text-white flex items-center justify-between">
+              <h3 className="font-serif text-lg font-bold">
+                Reject {rejectTarget.order_id}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setRejectTarget(null)}
+                className="p-1.5 rounded-lg bg-white/15 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3">
+              <p className="text-xs text-espresso/75">
+                Rejecting <strong>{rejectTarget.customer_name}</strong>&apos;s
+                order keeps it out of the POS Pickup tab. Select a reason:
+              </p>
+              <select
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-border-warm text-sm font-medium"
+              >
+                {REJECT_REASONS.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+              <div className="flex gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setRejectTarget(null)}
+                  className="flex-1 py-2.5 rounded-xl border border-border-warm font-bold text-sm cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={busyVerifyId === rejectTarget.id}
+                  onClick={handleConfirmRejectPreorder}
+                  className="flex-1 py-2.5 rounded-xl bg-cranberry text-white font-bold text-sm disabled:opacity-50 cursor-pointer"
+                >
+                  Confirm Reject
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </AppShell>
