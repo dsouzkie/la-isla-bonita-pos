@@ -68,7 +68,8 @@ function dataUrlToBlob(dataUrl: string): Blob {
 }
 
 const DRIVE_UPLOAD_URL =
-  (import.meta.env.VITE_DRIVE_UPLOAD_URL as string | undefined) || "";
+  (import.meta.env.VITE_DRIVE_UPLOAD_URL as string | undefined) ||
+  "https://script.google.com/macros/s/AKfycbwAlvq-vod_F_twZ2tZzwW0nOZ3ZTt370rlFx4ag95Yxsd3Q599z5TjErruQpQ9KVPI/exec";
 
 export async function uploadPaymentScreenshot(
   orderTag: string,
