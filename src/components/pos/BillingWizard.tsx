@@ -1796,22 +1796,45 @@ export function BillingWizard({
                 {!order.isWalkIn && (
                   <div className="space-y-2.5">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div className="relative">
-                        <Phone className="w-4 h-4 text-espresso/45 absolute left-3 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="tel"
-                          inputMode="numeric"
-                          maxLength={10}
-                          value={order.phone}
-                          onChange={(e) =>
-                            setOrder((prev) => ({
-                              ...prev,
-                              phone: e.target.value,
-                            }))
-                          }
-                          placeholder="10-digit mobile"
-                          className="w-full pl-9 pr-3 py-3 rounded-xl bg-parchment/60 border border-border-warm text-base"
-                        />
+                      <div>
+                        <div className="flex items-stretch rounded-xl overflow-hidden bg-parchment/60 border border-border-warm focus-within:ring-2 focus-within:ring-cranberry/40">
+                          <span className="px-2.5 flex items-center gap-1 bg-parchment-deep border-r border-border-warm font-mono font-bold text-xs text-mahogany select-none shrink-0">
+                            <Phone className="w-3.5 h-3.5 text-espresso/55" />
+                            <span>+91</span>
+                          </span>
+                          <input
+                            type="tel"
+                            inputMode="numeric"
+                            pattern="[0-9]{10}"
+                            maxLength={10}
+                            value={order.phone}
+                            onChange={(e) => {
+                              let digits = e.target.value.replace(/\D/g, "");
+                              if (digits.length > 10 && digits.startsWith("91")) {
+                                digits = digits.slice(2);
+                              }
+                              setOrder((prev) => ({
+                                ...prev,
+                                phone: digits.slice(0, 10),
+                              }));
+                            }}
+                            placeholder="10 digits only"
+                            className="w-full px-3 py-3 bg-transparent text-base font-mono focus:outline-none"
+                          />
+                          {order.phone.length > 0 && (
+                            <span
+                              className={`pr-2.5 flex items-center text-[11px] font-bold shrink-0 ${
+                                order.phone.length === 10
+                                  ? "text-pine"
+                                  : "text-cranberry"
+                              }`}
+                            >
+                              {order.phone.length === 10
+                                ? "✓ 10/10"
+                                : `${order.phone.length}/10`}
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <div className="relative">
                         <User className="w-4 h-4 text-espresso/45 absolute left-3 top-1/2 -translate-y-1/2" />
