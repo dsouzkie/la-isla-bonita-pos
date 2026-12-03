@@ -862,21 +862,47 @@ export function CustomerFlow({
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">
-                  Phone Number (10 digits) *
-                </label>
-                <input
-                  type="tel"
-                  inputMode="numeric"
-                  required
-                  maxLength={10}
-                  value={phone}
-                  onChange={(e) =>
-                    setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))
-                  }
-                  placeholder="10-digit mobile number"
-                  className="w-full min-h-[48px] px-3.5 rounded-xl bg-cream dark:bg-white/5 border border-border-warm dark:border-white/15 text-base"
-                />
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-bold">
+                    Phone Number * (enter only 10 digits)
+                  </label>
+                  <span
+                    className={`text-[11px] font-bold ${
+                      phone.length === 10
+                        ? "text-pine dark:text-emerald-300"
+                        : "opacity-60"
+                    }`}
+                  >
+                    {phone.length === 10 ? "✓ 10/10" : `${phone.length}/10`}
+                  </span>
+                </div>
+                <div className="flex items-stretch rounded-xl overflow-hidden border border-border-warm dark:border-white/15 bg-cream dark:bg-white/5 focus-within:ring-2 focus-within:ring-wine/40">
+                  <span className="px-3.5 flex items-center justify-center bg-cream-deep dark:bg-white/10 border-r border-border-warm dark:border-white/15 font-mono font-bold text-sm text-mahogany dark:text-gold select-none shrink-0">
+                    +91
+                  </span>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    pattern="[0-9]{10}"
+                    required
+                    maxLength={10}
+                    value={phone}
+                    onChange={(e) => {
+                      let digits = e.target.value.replace(/\D/g, "");
+                      if (digits.length > 10 && digits.startsWith("91")) {
+                        digits = digits.slice(2);
+                      }
+                      setPhone(digits.slice(0, 10));
+                    }}
+                    placeholder="Enter 10-digit mobile number"
+                    className="w-full min-h-[48px] px-3.5 bg-transparent text-base font-mono focus:outline-none"
+                  />
+                </div>
+                {phone.length > 0 && phone.length < 10 && (
+                  <p className="text-[11px] text-wine dark:text-rose-300 font-semibold mt-1">
+                    Please enter all 10 digits ({10 - phone.length} more to go).
+                  </p>
+                )}
               </div>
 
               <div>
