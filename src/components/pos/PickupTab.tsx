@@ -12,6 +12,10 @@ import {
   ShieldCheck,
   QrCode,
   Monitor,
+  Plus,
+  Minus,
+  Trash2,
+  Percent,
 } from "lucide-react";
 import { BarcodeScanner } from "@/components/pos/BarcodeScanner";
 import { UpiQrCard } from "@/components/pos/UpiQrCard";
@@ -25,6 +29,7 @@ import {
   findPreorders,
   type PreorderRecord,
 } from "@/lib/repositories/preorders";
+import { listProducts } from "@/lib/repositories/products";
 import { reservePaymentRef } from "@/lib/repositories/sales";
 import { formatINR } from "@/lib/sku";
 import { isValidVpa, round2 } from "@/lib/totals";
@@ -32,9 +37,19 @@ import type {
   Invoice,
   PaymentMode,
   PaymentSplitEntry,
+  Product,
   StallSettings,
   UpiAccount,
 } from "@/types/database";
+
+interface EditablePickupLine {
+  product_id: string;
+  product_name: string;
+  weight_size: string | null;
+  mrp: number;
+  unit_price: number;
+  quantity: number;
+}
 
 interface PickupTabProps {
   initialQuery?: string;
@@ -54,8 +69,15 @@ export function PickupTab({
   const [loading, setLoading] = useState(true);
   const [showQrScanner, setShowQrScanner] = useState(false);
 
-  // Selected order ready for Step 4 Payment
+  // Selected order ready for Step 4 Payment (editable at pickup!)
   const [selected, setSelected] = useState<PreorderRecord | null>(null);
+  const [catalogProducts, setCatalogProducts] = useState<Product[]>([]);
+  const [editLines, setEditLines] = useState<EditablePickupLine[]>([]);
+  const [itemsModified, setItemsModified] = useState(false);
+  const [addSearch, setAddSearch] = useState("");
+  const [showAddPicker, setShowAddPicker] = useState(false);
+  const [extraDiscMode, setExtraDiscMode] = useState<"flat" | "percent">("flat");
+  const [extraDiscInput, setExtraDiscInput] = useState("");
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("UPI");
   const [paymentRef, setPaymentRef] = useState("");
   const [splitUpiInput, setSplitUpiInput] = useState("");
@@ -63,6 +85,12 @@ export function PickupTab({
   const [splitCashTicked, setSplitCashTicked] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    listProducts(false)
+      .then((prods) => setCatalogProducts(prods.filter((p) => p.is_active)))
+      .catch(() => {});
+  }, []);
 
   const searchOrders = useCallback(async (q: string) => {
     setLoading(true);
@@ -88,14 +116,45 @@ export function PickupTab({
     activeUpi?.payee_name || settings.upi_payee_name || "La Isla Bonita";
   const hasValidUpi = isValidVpa(effectiveVpa);
 
-  const balanceDue = selected
-    ? round2(selected.balance_amount ?? selected.total)
-    : 0;
+  const itemsMrpSubtotal = round2(
+    editLines.reduce((sum, l) => sum + l.mrp * l.quantity, 0)
+  );
+  const itemsNetSubtotal = round2(
+    editLines.reduce((sum, l) => sum + l.unit_price * l.quantity, 0)
+  );
+  const preorderItemsDiscount = Math.max(
+    0,
+    round2(itemsMrpSubtotal - itemsNetSubtotal)
+  );
+  const rawExtraDisc = Math.max(0, parseFloat(extraDiscInput || "0") || 0);
+  const extraDiscountAmount = Math.min(
+    itemsNetSubtotal,
+    extraDiscMode === "percent"
+      ? round2(itemsNetSubtotal * (Math.min(100, rawExtraDisc) / 100))
+      : round2(rawExtraDisc)
+  );
+  const finalTotal = Math.max(0, round2(itemsNetSubtotal - extraDiscountAmount));
   const advancePaid = selected ? round2(selected.advance_amount ?? 0) : 0;
+  const balanceDue = selected ? Math.max(0, round2(finalTotal - advancePaid)) : 0;
 
   const openPaymentFor = async (po: PreorderRecord) => {
     setError(null);
     setSelected(po);
+    setEditLines(
+      po.items.map((it) => ({
+        product_id: it.product_id,
+        product_name: it.product_name,
+        weight_size: it.weight_size,
+        mrp: Number(it.mrp),
+        unit_price: Number(it.unit_price),
+        quantity: Number(it.quantity),
+      }))
+    );
+    setItemsModified(false);
+    setShowAddPicker(false);
+    setAddSearch("");
+    setExtraDiscMode("flat");
+    setExtraDiscInput("");
     setPaymentMode("UPI");
     const due = round2(po.balance_amount ?? po.total);
     setSplitUpiInput(String(Math.floor(due / 2)));
@@ -103,6 +162,44 @@ export function PickupTab({
     setSplitCashTicked(false);
     const ref = await reservePaymentRef();
     setPaymentRef(ref);
+  };
+
+  const updateLineQty = (productId: string, delta: number) => {
+    setItemsModified(true);
+    setEditLines((prev) =>
+      prev
+        .map((l) =>
+          l.product_id === productId
+            ? { ...l, quantity: Math.max(0, l.quantity + delta) }
+            : l
+        )
+        .filter((l) => l.quantity > 0)
+    );
+  };
+
+  const addCatalogProduct = (p: Product) => {
+    setItemsModified(true);
+    setEditLines((prev) => {
+      const existing = prev.find((l) => l.product_id === p.id);
+      if (existing) {
+        return prev.map((l) =>
+          l.product_id === p.id ? { ...l, quantity: l.quantity + 1 } : l
+        );
+      }
+      return [
+        ...prev,
+        {
+          product_id: p.id,
+          product_name: p.name,
+          weight_size: p.weight_size || null,
+          mrp: Number(p.selling_price),
+          unit_price: Number(p.selling_price),
+          quantity: 1,
+        },
+      ];
+    });
+    setShowAddPicker(false);
+    setAddSearch("");
   };
 
   const splitUpiAmt = selected
@@ -145,16 +242,18 @@ export function PickupTab({
     pushDisplayState(paired, {
       status: "order_confirmed",
       customerFirstName: extractFirstName(selected.customer_name),
-      items: selected.items.map((it) => ({
+      items: editLines.map((it) => ({
         name: it.weight_size
           ? `${it.product_name} (${it.weight_size})`
           : it.product_name,
         qty: it.quantity,
         unitPrice: it.unit_price,
-        lineTotal: it.line_total,
+        lineTotal: round2(it.unit_price * it.quantity),
       })),
-      subtotal: selected.subtotal,
-      discountTotal: round2(selected.discount_amount + advancePaid),
+      subtotal: itemsMrpSubtotal,
+      discountTotal: round2(
+        preorderItemsDiscount + extraDiscountAmount + advancePaid
+      ),
       totalAmount: balanceDue,
       upiAmount: upiAmt,
       cashAmount: cashAmt,
@@ -164,6 +263,10 @@ export function PickupTab({
     }).catch(() => {});
   }, [
     selected,
+    editLines,
+    itemsMrpSubtotal,
+    preorderItemsDiscount,
+    extraDiscountAmount,
     balanceDue,
     advancePaid,
     paymentMode,
@@ -203,6 +306,11 @@ export function PickupTab({
               },
             ];
 
+    if (editLines.length === 0) {
+      setError("Add at least one item before completing pickup.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const invoice = await completePreorderPickup({
@@ -212,6 +320,22 @@ export function PickupTab({
         upiAccountId: paymentMode === "Cash" ? null : (activeUpi?.id ?? null),
         paymentRef,
         clientOfflineId: `preorder-${selected.id}`,
+        editedItems: itemsModified
+          ? editLines.map((l) => ({
+              product_id: l.product_id,
+              quantity: l.quantity,
+              item_discount_amount: round2(
+                Math.max(0, (l.mrp - l.unit_price) * l.quantity)
+              ),
+            }))
+          : null,
+        extraDiscountAmount,
+        extraDiscountReason:
+          extraDiscountAmount > 0
+            ? extraDiscMode === "percent"
+              ? `${rawExtraDisc}% pickup discount`
+              : `₹${extraDiscountAmount} pickup discount`
+            : null,
       });
 
       // Trigger 6-second green celebration on connected Customer Display (/display)
@@ -259,7 +383,7 @@ export function PickupTab({
               {advancePaid > 0 && (
                 <div className="text-[11px] font-bold text-pine">
                   Advance Paid: {formatINR(advancePaid)} · Total{" "}
-                  {formatINR(selected.total)}
+                  {formatINR(finalTotal)}
                 </div>
               )}
             </div>
@@ -276,16 +400,169 @@ export function PickupTab({
             <strong>{selected.customer_name}</strong> · {selected.customer_phone}
             {selected.customer_email ? ` · ${selected.customer_email}` : ""}
           </div>
-          <div className="text-xs bg-parchment rounded-xl p-2.5 space-y-1">
-            {selected.items.map((it) => (
-              <div key={it.id} className="flex justify-between">
-                <span>
-                  {it.product_name}
-                  {it.weight_size ? ` (${it.weight_size})` : ""} × {it.quantity}
-                </span>
-                <span className="font-bold">{formatINR(it.line_total)}</span>
+
+          {/* Editable Pre-Order Items */}
+          <div className="bg-parchment rounded-xl p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-mahogany">
+                Order Items ({editLines.reduce((s, l) => s + l.quantity, 0)})
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowAddPicker((v) => !v)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-mahogany text-parchment text-[11px] font-bold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{showAddPicker ? "Close" : "Add Item"}</span>
+              </button>
+            </div>
+
+            {showAddPicker && (
+              <div className="p-2.5 rounded-xl bg-white border border-border-warm space-y-2">
+                <input
+                  type="search"
+                  value={addSearch}
+                  onChange={(e) => setAddSearch(e.target.value)}
+                  placeholder="Search any product to add (cakes, gifts…)"
+                  className="w-full px-3 py-2 rounded-lg bg-parchment border border-border-warm text-xs"
+                />
+                <div className="max-h-40 overflow-y-auto divide-y divide-parchment-deep">
+                  {catalogProducts
+                    .filter((p) => {
+                      const q = addSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        p.name.toLowerCase().includes(q) ||
+                        p.sku.toLowerCase().includes(q)
+                      );
+                    })
+                    .slice(0, 12)
+                    .map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => addCatalogProduct(p)}
+                        className="w-full py-2 px-1 flex items-center justify-between text-left hover:bg-parchment/70 text-xs cursor-pointer"
+                      >
+                        <span className="font-semibold text-espresso truncate pr-2">
+                          {p.name}
+                          {p.weight_size ? ` (${p.weight_size})` : ""}
+                        </span>
+                        <span className="font-mono font-bold text-pine shrink-0">
+                          + {formatINR(p.selling_price)}
+                        </span>
+                      </button>
+                    ))}
+                </div>
               </div>
-            ))}
+            )}
+
+            {editLines.length === 0 ? (
+              <div className="text-xs text-cranberry font-bold py-2 text-center">
+                No items left — tap &quot;Add Item&quot; to add products.
+              </div>
+            ) : (
+              <div className="divide-y divide-border-warm/60">
+                {editLines.map((it) => (
+                  <div
+                    key={it.product_id}
+                    className="py-2 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-espresso break-words leading-snug">
+                        {it.product_name}
+                      </div>
+                      <div className="text-[11px] text-espresso/65">
+                        {formatINR(it.unit_price)} each
+                        {it.unit_price < it.mrp && (
+                          <span className="ml-1 line-through opacity-60">
+                            {formatINR(it.mrp)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => updateLineQty(it.product_id, -1)}
+                        className="w-7 h-7 rounded-lg bg-white border border-border-warm flex items-center justify-center cursor-pointer"
+                        aria-label="Decrease quantity"
+                      >
+                        {it.quantity === 1 ? (
+                          <Trash2 className="w-3.5 h-3.5 text-cranberry" />
+                        ) : (
+                          <Minus className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                      <span className="w-5 text-center font-extrabold">
+                        {it.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => updateLineQty(it.product_id, 1)}
+                        className="w-7 h-7 rounded-lg bg-mahogany text-parchment flex items-center justify-center cursor-pointer"
+                        aria-label="Increase quantity"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="font-mono font-bold text-mahogany w-14 text-right">
+                        {formatINR(round2(it.unit_price * it.quantity))}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Extra Discount at Pickup */}
+            <div className="pt-2 border-t border-border-warm flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-mahogany inline-flex items-center gap-1">
+                <Percent className="w-3.5 h-3.5 text-cranberry" />
+                <span>Extra Pickup Discount</span>
+              </span>
+              <div className="flex items-center gap-1.5">
+                <div className="inline-flex rounded-lg overflow-hidden border border-border-warm bg-white text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setExtraDiscMode("flat")}
+                    className={`px-2 py-1 cursor-pointer ${
+                      extraDiscMode === "flat"
+                        ? "bg-mahogany text-parchment"
+                        : "text-espresso/70"
+                    }`}
+                  >
+                    ₹
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setExtraDiscMode("percent")}
+                    className={`px-2 py-1 cursor-pointer ${
+                      extraDiscMode === "percent"
+                        ? "bg-mahogany text-parchment"
+                        : "text-espresso/70"
+                    }`}
+                  >
+                    %
+                  </button>
+                </div>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={extraDiscInput}
+                  onChange={(e) => setExtraDiscInput(e.target.value)}
+                  placeholder="0"
+                  className="w-20 px-2.5 py-1 rounded-lg bg-white border border-border-warm text-xs font-mono font-bold text-right"
+                />
+              </div>
+            </div>
+
+            {extraDiscountAmount > 0 && (
+              <div className="flex justify-between text-xs font-bold text-pine">
+                <span>Extra Pickup Discount Applied</span>
+                <span>−{formatINR(extraDiscountAmount)}</span>
+              </div>
+            )}
           </div>
         </div>
 

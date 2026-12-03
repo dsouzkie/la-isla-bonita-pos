@@ -129,6 +129,13 @@ export async function completePreorderPickup(input: {
   upiAccountId: string | null;
   paymentRef: string;
   clientOfflineId: string;
+  editedItems?: {
+    product_id: string;
+    quantity: number;
+    item_discount_amount: number;
+  }[] | null;
+  extraDiscountAmount?: number;
+  extraDiscountReason?: string | null;
 }): Promise<Invoice> {
   if (!isSupabaseConfigured()) {
     throw new Error("Pre-order pickup requires a live Supabase connection.");
@@ -141,6 +148,9 @@ export async function completePreorderPickup(input: {
     p_upi_account_id: input.upiAccountId,
     p_payment_ref: input.paymentRef,
     p_client_offline_id: input.clientOfflineId,
+    p_edited_items: input.editedItems ?? null,
+    p_extra_discount_amount: input.extraDiscountAmount ?? 0,
+    p_extra_discount_reason: input.extraDiscountReason ?? null,
   });
   if (error) throw new Error(error.message);
 
