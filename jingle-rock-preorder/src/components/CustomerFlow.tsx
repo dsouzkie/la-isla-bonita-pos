@@ -188,12 +188,13 @@ export function CustomerFlow({
   const [upiTxnId, setUpiTxnId] = useState("");
   const [screenshotPreview, setScreenshotPreview] = useState<string>("");
   const [screenshotMime, setScreenshotMime] = useState<string>("image/jpeg");
+  const [pickupAgreed, setPickupAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Confirmation
   const [confirmed, setConfirmed] = useState<ConfirmedOrder | null>(null);
-  const catalogRef = useRef<HTMLDivElement>(null);
+  const cakeRefs = useRef<Record<string, HTMLElement | null>>({});
 
   // Dynamic price override from Google Sheet config if loaded
   const priceBySku = useMemo(() => {
@@ -308,7 +309,7 @@ export function CustomerFlow({
   };
 
   const handleSubmitOrder = async () => {
-    if (!screenshotPreview || submitting) return;
+    if (!screenshotPreview || !pickupAgreed || submitting) return;
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -418,14 +419,14 @@ export function CustomerFlow({
           PAGE 1: HERO + CATALOG
           ================================================================ */}
       {step === "catalog" && (
-        <main className="max-w-3xl mx-auto px-3 sm:px-4 pt-4 space-y-6">
-          {/* Festive Hero */}
-          <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-mahogany via-wine to-mahogany-dark text-cream p-6 sm:p-8 shadow-xl text-center space-y-4">
+        <main className="max-w-3xl mx-auto px-3 sm:px-4 pt-3 space-y-4">
+          {/* Compact Festive Hero Banner */}
+          <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-mahogany via-wine to-mahogany-dark text-cream px-4 py-4 sm:px-6 sm:py-5 shadow-lg text-center space-y-2">
             {/* Subtle Snowfall */}
-            {[8, 22, 37, 52, 68, 82, 93].map((left, i) => (
+            {[10, 32, 55, 76, 91].map((left, i) => (
               <span
                 key={left}
-                className="snowflake text-sm"
+                className="snowflake text-xs"
                 style={{
                   left: `${left}%`,
                   animationDuration: `${7 + (i % 4) * 2.5}s`,
@@ -437,57 +438,95 @@ export function CustomerFlow({
               </span>
             ))}
 
-            <div className="relative z-10 flex items-center justify-center gap-2.5">
+            <div className="relative z-10 flex items-center justify-center gap-2">
               <img
                 src="/images/la-isla-bonita.png"
                 alt="La Isla Bonita"
-                className="w-12 h-12 sm:w-14 sm:h-14 rounded-full object-cover border-2 border-gold shadow-md bg-cream"
+                className="w-10 h-10 rounded-full object-cover border-2 border-gold shadow-sm bg-cream"
               />
               <img
                 src="/images/marcelinos.png"
                 alt="Marcelino's"
-                className="h-9 sm:h-11 w-auto object-contain rounded-lg bg-cream/95 p-1 shadow-sm"
+                className="h-8 w-auto object-contain rounded-md bg-cream/95 p-0.5 shadow-xs"
               />
             </div>
 
-            <div className="relative z-10 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/25 border border-gold/60 text-gold text-[11px] font-extrabold">
-              <span>🎄 Pre-order exclusive: Flat {config.discount_percent}% OFF on everything</span>
+            <div className="relative z-10 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gold/25 border border-gold/60 text-gold text-[11px] font-extrabold">
+              <span>🎄 Pre-order exclusive: Flat {config.discount_percent}% OFF</span>
             </div>
 
-            <h1 className="relative z-10 font-serif text-2xl sm:text-3xl font-bold leading-tight">
+            <h1 className="relative z-10 font-serif text-xl sm:text-2xl font-bold leading-snug">
               Marcelino&apos;s Festive Cakes by La Isla Bonita
             </h1>
 
-            <p className="relative z-10 text-xs text-cream/90 flex items-center justify-center gap-1.5 flex-wrap">
+            <p className="relative z-10 text-[11px] sm:text-xs text-cream/90 flex items-center justify-center gap-1 flex-wrap">
               <MapPin className="w-3.5 h-3.5 text-gold shrink-0" />
               <span>
-                Pick up at our stall, <strong>{config.event_name}</strong> •{" "}
-                <strong>18 Dec</strong> • {config.event_location}
+                Pick up at our stall · <strong>{config.event_name}</strong> ·{" "}
+                <strong>18 Dec</strong> · {config.event_location}
               </span>
             </p>
+          </section>
 
-            <div className="relative z-10 pt-0.5">
-              <button
-                type="button"
-                onClick={() =>
-                  catalogRef.current?.scrollIntoView({ behavior: "smooth" })
-                }
-                className="w-full sm:w-auto px-5 py-2.5 min-h-[42px] rounded-xl bg-gold hover:bg-amber-500 text-espresso font-extrabold text-sm shadow-md cursor-pointer"
-              >
-                Pre-Order Now &amp; Save {config.discount_percent}% ↓
-              </button>
+          {/* 2-Cake Quick Selector Cell */}
+          <section className="bg-white dark:bg-[#221716] rounded-2xl border border-border-warm dark:border-white/10 p-3.5 shadow-xs space-y-2.5">
+            <div className="text-center">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-wine dark:text-gold">
+                2 Cakes This Season
+              </p>
+              <p className="text-[11px] text-espresso/70 dark:text-cream/70">
+                Tap a cake below to jump straight to sizes &amp; add slices
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {CAKES_CATALOG.map((cake: CakeProduct) => {
+                const startOrig =
+                  priceBySku[cake.variants[0].sku] ??
+                  cake.variants[0].originalPrice;
+                const startDisc = round2(
+                  startOrig * (1 - config.discount_percent / 100)
+                );
+                return (
+                  <button
+                    key={cake.id}
+                    type="button"
+                    onClick={() =>
+                      cakeRefs.current[cake.id]?.scrollIntoView({
+                        behavior: "smooth",
+                        block: "start",
+                      })
+                    }
+                    className="flex flex-col items-center justify-between gap-1.5 p-2.5 rounded-xl bg-cream hover:bg-cream-deep dark:bg-white/5 dark:hover:bg-white/10 border border-border-warm dark:border-white/15 text-center transition-colors cursor-pointer"
+                  >
+                    <img
+                      src={cake.images[0]}
+                      alt={cake.name}
+                      className="w-full h-20 rounded-lg object-cover"
+                    />
+                    <span className="font-serif text-xs sm:text-sm font-bold text-mahogany dark:text-gold leading-tight">
+                      {cake.name.replace(/^Marcelino's\s+/i, "")}
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-wine text-white text-[10px] font-extrabold">
+                      From {formatINR(startDisc)} ↓
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </section>
 
           {/* Catalog Cards (2 Cakes x 3 Sizes) */}
-          <section ref={catalogRef} className="space-y-4">
+          <section className="space-y-4">
             {CAKES_CATALOG.map((cake: CakeProduct) => {
               const curIdx = photoIdx[cake.id] ?? 0;
               const isExpanded = Boolean(expandedDesc[cake.id]);
               return (
                 <article
                   key={cake.id}
-                  className="bg-white dark:bg-[#221716] rounded-2xl border border-border-warm dark:border-white/10 overflow-hidden shadow-sm"
+                  ref={(el) => {
+                    cakeRefs.current[cake.id] = el;
+                  }}
+                  className="scroll-mt-20 bg-white dark:bg-[#221716] rounded-2xl border border-border-warm dark:border-white/10 overflow-hidden shadow-sm"
                 >
                   {/* Photo Carousel */}
                   <div className="relative bg-cream-deep dark:bg-black/30 aspect-[16/10] overflow-hidden">
@@ -1040,6 +1079,21 @@ export function CustomerFlow({
               </div>
             </div>
 
+            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-cream dark:bg-white/5 border border-border-warm dark:border-white/15 text-xs sm:text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={pickupAgreed}
+                onChange={(e) => setPickupAgreed(e.target.checked)}
+                className="mt-0.5 w-5 h-5 accent-wine shrink-0"
+              />
+              <span>
+                I agree to pick up my order from the stall on{" "}
+                <strong>18 December</strong> at <strong>{config.event_name}</strong>{" "}
+                ({config.event_location}) and pay the remaining balance of{" "}
+                <strong>{formatINR(pricing.balance)}</strong> at pickup.
+              </span>
+            </label>
+
             {submitError && (
               <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-bold">
                 {submitError}
@@ -1048,9 +1102,9 @@ export function CustomerFlow({
 
             <button
               type="button"
-              disabled={!screenshotPreview || submitting}
+              disabled={!screenshotPreview || !pickupAgreed || submitting}
               onClick={handleSubmitOrder}
-              className="w-full py-4 min-h-[54px] rounded-2xl bg-wine hover:bg-wine-hover text-white font-extrabold text-base shadow-lg disabled:opacity-45 cursor-pointer"
+              className="w-full py-3.5 min-h-[48px] rounded-2xl bg-wine hover:bg-wine-hover text-white font-extrabold text-base shadow-lg disabled:opacity-45 cursor-pointer"
             >
               {submitting
                 ? "Submitting Pre-Order…"
