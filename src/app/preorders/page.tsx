@@ -30,6 +30,7 @@ import {
   adminRejectPreorder,
   createStaffPreorder,
   findPreorders,
+  sendPreorderVerifiedEmail,
   updatePreorderStatus,
   type AdminPreorderRecord,
   type PreorderRecord,
@@ -160,10 +161,11 @@ export default function PreordersPage() {
     setToast(null);
     try {
       await adminApprovePreorder(order.id);
+      sendPreorderVerifiedEmail(order).catch(() => {});
       setJustApprovedOrder(order);
       setToast({
         type: "ok",
-        text: `Approved ${order.order_id} (PIN ${order.pickup_pin}) — now live in POS Pickup tab!`,
+        text: `Verified ${order.order_id} (PIN ${order.pickup_pin}) — confirmation email sent & now live in POS Pickup tab!`,
       });
       await loadAll();
     } catch (err) {

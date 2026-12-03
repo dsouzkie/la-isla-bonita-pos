@@ -175,3 +175,44 @@ export async function callApi<T>(
 
   throw new Error(`Unsupported action: ${action}`);
 }
+
+export async function sendPreorderVerifiedEmail(params: {
+  to: string;
+  orderId: string;
+  pickupPin: string;
+  customerName: string;
+  items: { name: string; size_label: string; qty: number; line_total: number }[];
+  discountedTotal: number;
+  advancePaid: number;
+  balanceDue: number;
+}): Promise<void> {
+  if (!DRIVE_UPLOAD_URL || !params.to) return;
+  const emailItems = params.items.map((it) => {
+    const cleanName = it.name.replace(/\s*\((250g|500g|1kg)\)\s*$/i, "").trim();
+    const sizeMatch =
+      it.size_label.match(/\b(250g|500g|1kg)\b/i) ||
+      it.name.match(/\b(250g|500g|1kg)\b/i);
+    return {
+      name: cleanName,
+      size_label: sizeMatch ? sizeMatch[1] : it.size_label,
+      qty: it.qty,
+      line_total: it.line_total,
+    };
+  });
+  await fetch(DRIVE_UPLOAD_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({
+      action: "sendPreorderVerifiedEmail",
+      to: params.to,
+      orderId: params.orderId,
+      pickupPin: params.pickupPin,
+      customerName: params.customerName,
+      items: emailItems,
+      discountedTotal: params.discountedTotal,
+      advancePaid: params.advancePaid,
+      balanceDue: params.balanceDue,
+      mapsUrl: "https://maps.app.goo.gl/6bUSPSguM8XtSvRW7",
+    }),
+  }).catch(() => {});
+}

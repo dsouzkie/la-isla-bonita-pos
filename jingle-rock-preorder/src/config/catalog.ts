@@ -42,7 +42,7 @@ export const CAKES_CATALOG: CakeProduct[] = [
       {
         sku: "PLUM-250",
         sizeLabel: "250g (rectangular loaf/slice)",
-        shortSize: "250g slice",
+        shortSize: "250g",
         originalPrice: 450,
         image: "/images/plum-250.jpg",
       },
@@ -86,7 +86,7 @@ export const CAKES_CATALOG: CakeProduct[] = [
       {
         sku: "WINE-250",
         sizeLabel: "250g (rectangular loaf/slice)",
-        shortSize: "250g slice",
+        shortSize: "250g",
         originalPrice: 300,
         image: "/images/wine-250.jpg",
       },

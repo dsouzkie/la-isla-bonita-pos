@@ -45,14 +45,21 @@ function doPost(e) {
       ).setMimeType(ContentService.MimeType.JSON);
     }
 
-    // 1b. Send festive Jingle Rock 2026 Pre-Order confirmation email (safe template)
-    if (data.action === "sendPreorderEmail" && data.to && data.pickupPin) {
+    // 1b. Send Jingle Rock 2026 Pre-Order email:
+    //     - "sendPreorderEmail"         -> Provisional Acknowledgment (pending 24h screenshot review)
+    //     - "sendPreorderVerifiedEmail" -> Official Verified & Confirmed email (sent automatically on Admin Approve)
+    if (
+      (data.action === "sendPreorderEmail" || data.action === "sendPreorderVerifiedEmail") &&
+      data.to &&
+      data.pickupPin
+    ) {
+      const isVerified = data.action === "sendPreorderVerifiedEmail";
       const items = Array.isArray(data.items) ? data.items : [];
       const rows = items.map(function (it) {
         return (
           '<tr>' +
           '<td style="padding:8px 0;border-bottom:1px solid #EFE4D6;color:#2B1914;">' +
-          (it.name || "") + " (" + (it.size_label || "") + ") &times; " + (it.qty || 1) +
+          (it.name || "") + (it.size_label ? " (" + it.size_label + ")" : "") + " &times; " + (it.qty || 1) +
           "</td>" +
           '<td style="padding:8px 0;border-bottom:1px solid #EFE4D6;text-align:right;font-weight:700;color:#2B1914;">&#8377;' +
           (it.line_total || 0) +
@@ -69,16 +76,35 @@ function doPost(e) {
           "Hi La Isla Bonita! I have a question / would like to place another cake order for Jingle Rock 2026."
         );
 
+      const statusBanner = isVerified
+        ? '<div style="background:#E8F5E9;border:1.5px solid #2E7D32;border-radius:12px;padding:14px;margin-bottom:18px;font-size:13px;line-height:1.5;color:#1B5E20;">' +
+          '<strong>&#9989; Order Officially Verified &amp; Confirmed!</strong><br/>' +
+          'Your payment has been verified and your festive cakes are locked in. Show your 4-digit Pickup PIN at the <strong>La Isla Bonita Stall</strong> on <strong>18 December 2026</strong> to collect your order.' +
+          "</div>"
+        : '<div style="background:#FFF8E1;border:1.5px solid #D97706;border-radius:12px;padding:14px;margin-bottom:18px;font-size:13px;line-height:1.5;color:#78350F;">' +
+          '<strong>&#9203; Provisional Acknowledgment — Pending Verification</strong><br/>' +
+          'This is a provisional receipt only and is <strong>not valid for pickup until verified</strong>. Our team will review your payment screenshot and send your official Confirmation Email within <strong>24 hours</strong>.' +
+          "</div>";
+
+      const headerTitle = isVerified
+        ? "Order Verified &amp; Confirmed! &#9989;"
+        : "Provisional Pre-Order Received &#127876;";
+
+      const introLine = isVerified
+        ? 'Great news! Your cake pre-order with <strong>La Isla Bonita &times; Marcelino\'s</strong> is now <strong>officially confirmed</strong> for pickup on <strong>18 December 2026</strong>.'
+        : 'Thank you for pre-ordering Marcelino\'s festive cakes with <strong>La Isla Bonita</strong>! We have received your request and payment screenshot for review.';
+
       const html =
         '<div style="font-family:Georgia,serif;max-width:540px;margin:0 auto;background:#FFFDF9;border:1px solid #E5D4C0;border-radius:16px;overflow:hidden;">' +
-        '<div style="background:#3B1C1A;color:#FFFDF9;padding:24px;text-align:center;">' +
+        '<div style="background:' + (isVerified ? "#1B4332" : "#3B1C1A") + ';color:#FFFDF9;padding:24px;text-align:center;">' +
         '<div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#D4AF37;font-weight:700;">La Isla Bonita &times; Marcelino\'s</div>' +
-        '<h1 style="margin:6px 0 0;font-size:24px;">Pre-Order Received! &#127876;</h1>' +
+        '<h1 style="margin:6px 0 0;font-size:23px;">' + headerTitle + "</h1>" +
         '<div style="font-size:12px;color:#F3E5D0;margin-top:4px;">La Isla Bonita Stall &middot; Jingle Rock 2026 &middot; 18 December 2026</div>' +
         "</div>" +
         '<div style="padding:24px;font-family:Arial,sans-serif;color:#2B1914;">' +
-        '<p style="margin:0 0 14px;font-size:14px;">Hi <strong>' + (data.customerName || "Friend") + "</strong>,</p>" +
-        '<p style="margin:0 0 18px;font-size:14px;line-height:1.5;">Thank you for pre-ordering Marcelino\'s festive cakes with <strong>La Isla Bonita</strong>! Please keep your 4-digit Pickup PIN handy for collection on <strong>18 December 2026</strong>.</p>' +
+        '<p style="margin:0 0 12px;font-size:14px;">Hi <strong>' + (data.customerName || "Friend") + "</strong>,</p>" +
+        '<p style="margin:0 0 16px;font-size:14px;line-height:1.5;">' + introLine + "</p>" +
+        statusBanner +
         '<div style="background:#3B1C1A;color:#FFFDF9;border-radius:14px;padding:18px;text-align:center;margin-bottom:18px;">' +
         '<div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#D4AF37;font-weight:700;">Your 4-Digit Pickup PIN</div>' +
         '<div style="font-family:monospace;font-size:40px;font-weight:900;letter-spacing:10px;margin:6px 0;">' + data.pickupPin + "</div>" +
@@ -105,12 +131,18 @@ function doPost(e) {
         '<p style="margin:16px 0 0;font-size:11px;text-align:center;color:#8C7365;">La Isla Bonita &middot; Marcelino\'s — A Dad\'s Love in Every Bite</p>' +
         "</div></div>";
 
-      GmailApp.sendEmail(
-        data.to,
-        "Your Jingle Rock 2026 Cake Pre-Order PIN: " + data.pickupPin + " — La Isla Bonita",
-        "Thank you for your pre-order! Order ID: " + (data.orderId || "") + " | Pickup PIN: " + data.pickupPin + " | Balance Due on 18 Dec: Rs." + (data.balanceDue || 0),
-        { name: "La Isla Bonita", htmlBody: html }
-      );
+      const subject = isVerified
+        ? "Order CONFIRMED! Pickup PIN: " + data.pickupPin + " (" + (data.orderId || "") + ") — La Isla Bonita"
+        : "Provisional Pre-Order Acknowledgment (" + (data.orderId || "") + ") — La Isla Bonita";
+
+      const plain = isVerified
+        ? "Your La Isla Bonita cake pre-order is CONFIRMED! Order ID: " + (data.orderId || "") + " | Pickup PIN: " + data.pickupPin + " | La Isla Bonita Stall, Jingle Rock 2026, 18 Dec | Balance Due: Rs." + (data.balanceDue || 0)
+        : "Provisional acknowledgment (pending screenshot verification within 24 hours). Order ID: " + (data.orderId || "") + " | PIN: " + data.pickupPin + " | Not valid for pickup until your official confirmation email is sent.";
+
+      GmailApp.sendEmail(data.to, subject, plain, {
+        name: "La Isla Bonita",
+        htmlBody: html,
+      });
 
       return ContentService.createTextOutput(
         JSON.stringify({ ok: true, sent: true })

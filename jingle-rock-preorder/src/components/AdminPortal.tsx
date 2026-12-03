@@ -15,7 +15,47 @@ import {
   X,
 } from "lucide-react";
 import { formatINR } from "../config/catalog";
-import { supabase } from "../lib/api";
+import { sendPreorderVerifiedEmail, supabase } from "../lib/api";
+
+const EVENT_MAPS_URL = "https://maps.app.goo.gl/6bUSPSguM8XtSvRW7";
+
+function buildAdminVerifiedWhatsAppUrl(o: {
+  customer_phone: string;
+  customer_name: string;
+  order_id: string;
+  pickup_pin: string;
+  items: { product_name: string; qty: number }[];
+  advance_amount: number;
+  balance_amount: number;
+}): string {
+  const digits = o.customer_phone.replace(/\D/g, "").slice(-10);
+  const itemsText = o.items
+    .map((it) => `${it.product_name} × ${it.qty}`)
+    .join(", ");
+  const msg = [
+    `Hi ${o.customer_name}! 🎄`,
+    ``,
+    `Your cake pre-order *${o.order_id}* with *La Isla Bonita × Marcelino's* has been *successfully verified*! ✅`,
+    ``,
+    `🔑 *Your 4-Digit Pickup PIN:* *${o.pickup_pin}*`,
+    ``,
+    `📍 *Pickup Details:*`,
+    `• Stall: La Isla Bonita Stall`,
+    `• Event: Jingle Rock 2026`,
+    `• Date: 18 December 2026`,
+    `• Venue: St. John's Medical College and Hospital`,
+    `• Google Maps: ${EVENT_MAPS_URL}`,
+    ``,
+    `🍰 *Order:* ${itemsText}`,
+    `✅ 20% Advance Paid: ${formatINR(o.advance_amount)}`,
+    `💳 Balance Due at Pickup: *${formatINR(o.balance_amount)}*`,
+    ``,
+    `Just tell us your 4-digit PIN at our stall to collect your order!`,
+    `Wishing you a joyful Merry Christmas! ✨`,
+    `— La Isla Bonita (+91 7829000325)`,
+  ].join("\n");
+  return `https://wa.me/91${digits}?text=${encodeURIComponent(msg)}`;
+}
 
 type AdminTab = "dashboard" | "pending" | "approved" | "search" | "analytics";
 
@@ -99,6 +139,7 @@ export function AdminPortal() {
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [pending, setPending] = useState<OrderRecord[]>([]);
   const [approved, setApproved] = useState<OrderRecord[]>([]);
+  const [justApproved, setJustApproved] = useState<OrderRecord | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<OrderRecord[]>([]);
 
@@ -414,6 +455,37 @@ export function AdminPortal() {
             <span>{error}</span>
           </div>
         )}
+        {justApproved && (
+          <div className="p-4 rounded-2xl bg-[#25D366]/12 border-2 border-[#25D366]/50 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs sm:text-sm">
+              <div className="font-extrabold text-pine dark:text-emerald-300">
+                ✅ {justApproved.order_id} verified &amp; confirmation email sent!
+              </div>
+              <div className="opacity-75">
+                PIN <strong className="font-mono">{justApproved.pickup_pin}</strong> ·{" "}
+                {justApproved.customer_name} ({justApproved.customer_phone})
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <a
+                href={buildAdminVerifiedWhatsAppUrl(justApproved)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-extrabold text-xs sm:text-sm shadow-sm"
+              >
+                <span>💬 Send Verified on WhatsApp</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => setJustApproved(null)}
+                className="p-2 rounded-xl border border-border-warm bg-white dark:bg-white/10 text-xs cursor-pointer"
+                aria-label="Dismiss"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
         {notice && (
           <div className="p-3.5 rounded-2xl bg-pine/15 border border-pine/30 text-pine dark:text-emerald-300 text-xs sm:text-sm font-bold">
             {notice}
@@ -504,8 +576,24 @@ export function AdminPortal() {
                           setError(err.message);
                           return;
                         }
+                        sendPreorderVerifiedEmail({
+                          to: o.customer_email || "",
+                          orderId: o.order_id,
+                          pickupPin: o.pickup_pin,
+                          customerName: o.customer_name,
+                          items: o.items.map((it) => ({
+                            name: it.product_name,
+                            size_label: it.size_label,
+                            qty: it.qty,
+                            line_total: it.line_total,
+                          })),
+                          discountedTotal: o.total,
+                          advancePaid: o.advance_amount,
+                          balanceDue: o.balance_amount,
+                        }).catch(() => {});
+                        setJustApproved(o);
                         setNotice(
-                          `✅ Approved ${o.order_id} (PIN ${o.pickup_pin}) — now live in your POS Pickup tab!`
+                          `✅ Verified ${o.order_id} (PIN ${o.pickup_pin}) — confirmation email sent & now live in your POS Pickup tab!`
                         );
                         loadTab();
                       }}
@@ -587,6 +675,16 @@ export function AdminPortal() {
                   {o.items
                     .map((i) => `${i.product_name} (${i.size_label}) × ${i.qty}`)
                     .join(" · ")}
+                </div>
+                <div className="pt-1 flex flex-wrap gap-2">
+                  <a
+                    href={buildAdminVerifiedWhatsAppUrl(o)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold text-xs shadow-xs"
+                  >
+                    <span>💬 Send Verified on WhatsApp</span>
+                  </a>
                 </div>
               </div>
             ))}

@@ -242,6 +242,43 @@ export async function adminApprovePreorder(id: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+const PREORDER_EMAIL_WEBHOOK =
+  "https://script.google.com/macros/s/AKfycbwAlvq-vod_F_twZ2tZzwW0nOZ3ZTt370rlFx4ag95Yxsd3Q599z5TjErruQpQ9KVPI/exec";
+
+export async function sendPreorderVerifiedEmail(
+  order: AdminPreorderRecord
+): Promise<void> {
+  if (!order.customer_email) return;
+  const emailItems = order.items.map((it) => {
+    const cleanName = it.name.replace(/\s*\((250g|500g|1kg)\)\s*$/i, "").trim();
+    const sizeMatch =
+      it.size_label.match(/\b(250g|500g|1kg)\b/i) ||
+      it.name.match(/\b(250g|500g|1kg)\b/i);
+    return {
+      name: cleanName,
+      size_label: sizeMatch ? sizeMatch[1] : it.size_label,
+      qty: it.qty,
+      line_total: it.line_total,
+    };
+  });
+  await fetch(PREORDER_EMAIL_WEBHOOK, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({
+      action: "sendPreorderVerifiedEmail",
+      to: order.customer_email,
+      orderId: order.order_id,
+      pickupPin: order.pickup_pin,
+      customerName: order.customer_name,
+      items: emailItems,
+      discountedTotal: order.discounted_total,
+      advancePaid: order.advance_paid,
+      balanceDue: order.balance_due,
+      mapsUrl: "https://maps.app.goo.gl/6bUSPSguM8XtSvRW7",
+    }),
+  }).catch(() => {});
+}
+
 export async function adminRejectPreorder(
   id: string,
   reason: string
