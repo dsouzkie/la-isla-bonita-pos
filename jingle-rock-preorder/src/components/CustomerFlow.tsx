@@ -32,6 +32,9 @@ import {
 } from "../config/catalog";
 import { callApi, type PublicConfig } from "../lib/api";
 
+const EVENT_MAPS_URL = "https://maps.app.goo.gl/6bUSPSguM8XtSvRW7";
+const WHATSAPP_SUPPORT_NUMBER = "917829000325";
+
 type Step = "catalog" | "cart" | "checkout" | "pay" | "done";
 
 interface ConfirmedOrder {
@@ -1131,11 +1134,57 @@ export function CustomerFlow({
               <div className="inline-block px-3 py-1 rounded-full bg-gold text-espresso text-xs font-extrabold">
                 📸 Screenshot this!
               </div>
-              <p className="text-xs text-cream/90 pt-1">
-                Come to our stall on <strong>18 Dec</strong> at{" "}
-                <strong>{config.event_name}</strong> ({config.event_location})
-                and tell us this PIN to collect your order.
-              </p>
+            </div>
+
+            {/* Event & Stall Pickup Details Cell */}
+            <div className="text-left p-4 rounded-2xl bg-cream dark:bg-white/5 border border-border-warm dark:border-white/15 space-y-2.5">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-wine dark:text-gold">
+                <MapPin className="w-4 h-4 shrink-0" />
+                <span>Pickup &amp; Event Details</span>
+              </div>
+              <div className="grid grid-cols-1 gap-1.5 text-xs sm:text-sm">
+                <div className="flex justify-between gap-2">
+                  <span className="opacity-70">Stall</span>
+                  <strong className="text-right text-mahogany dark:text-gold">
+                    La Isla Bonita Stall
+                  </strong>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="opacity-70">Event</span>
+                  <strong className="text-right">{config.event_name}</strong>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="opacity-70">Pickup Date</span>
+                  <strong className="text-right text-wine dark:text-gold">
+                    {config.event_date}
+                  </strong>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="opacity-70">Venue</span>
+                  <strong className="text-right">{config.event_location}</strong>
+                </div>
+              </div>
+              <div className="pt-1 flex flex-col sm:flex-row gap-2">
+                <a
+                  href={EVENT_MAPS_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex-1 py-2.5 px-3 rounded-xl bg-mahogany hover:bg-wine text-cream font-bold text-xs inline-flex items-center justify-center gap-1.5"
+                >
+                  <MapPin className="w-3.5 h-3.5 text-gold shrink-0" />
+                  <span>Open Location in Google Maps</span>
+                </a>
+                <a
+                  href={`https://wa.me/${WHATSAPP_SUPPORT_NUMBER}?text=${encodeURIComponent(
+                    `Hi La Isla Bonita! I just placed pre-order ${confirmed.order_id} (PIN ${confirmed.pickup_pin}) for Jingle Rock 2026.`
+                  )}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex-1 py-2.5 px-3 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold text-xs inline-flex items-center justify-center gap-1.5"
+                >
+                  <span>💬 WhatsApp for Questions</span>
+                </a>
+              </div>
             </div>
 
             {/* Summary */}

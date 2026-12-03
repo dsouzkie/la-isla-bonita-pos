@@ -61,20 +61,36 @@ function doPost(e) {
         );
       }).join("");
 
+      const mapsUrl =
+        data.mapsUrl || "https://maps.app.goo.gl/6bUSPSguM8XtSvRW7";
+      const waUrl =
+        "https://wa.me/917829000325?text=" +
+        encodeURIComponent(
+          "Hi La Isla Bonita! I have a question / would like to place another cake order for Jingle Rock 2026."
+        );
+
       const html =
         '<div style="font-family:Georgia,serif;max-width:540px;margin:0 auto;background:#FFFDF9;border:1px solid #E5D4C0;border-radius:16px;overflow:hidden;">' +
         '<div style="background:#3B1C1A;color:#FFFDF9;padding:24px;text-align:center;">' +
         '<div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#D4AF37;font-weight:700;">La Isla Bonita &times; Marcelino\'s</div>' +
         '<h1 style="margin:6px 0 0;font-size:24px;">Pre-Order Received! &#127876;</h1>' +
-        '<div style="font-size:12px;color:#F3E5D0;margin-top:4px;">Jingle Rock 2026 &middot; 18 December 2026 &middot; St. John\'s Medical College &amp; Hospital</div>' +
+        '<div style="font-size:12px;color:#F3E5D0;margin-top:4px;">La Isla Bonita Stall &middot; Jingle Rock 2026 &middot; 18 December 2026</div>' +
         "</div>" +
         '<div style="padding:24px;font-family:Arial,sans-serif;color:#2B1914;">' +
         '<p style="margin:0 0 14px;font-size:14px;">Hi <strong>' + (data.customerName || "Friend") + "</strong>,</p>" +
-        '<p style="margin:0 0 18px;font-size:14px;line-height:1.5;">Thank you for pre-ordering Marcelino\'s festive cakes with <strong>La Isla Bonita</strong>! Please keep your 4-digit Pickup PIN handy for collection on <strong>18 December</strong>.</p>' +
-        '<div style="background:#3B1C1A;color:#FFFDF9;border-radius:14px;padding:18px;text-align:center;margin-bottom:20px;">' +
+        '<p style="margin:0 0 18px;font-size:14px;line-height:1.5;">Thank you for pre-ordering Marcelino\'s festive cakes with <strong>La Isla Bonita</strong>! Please keep your 4-digit Pickup PIN handy for collection on <strong>18 December 2026</strong>.</p>' +
+        '<div style="background:#3B1C1A;color:#FFFDF9;border-radius:14px;padding:18px;text-align:center;margin-bottom:18px;">' +
         '<div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#D4AF37;font-weight:700;">Your 4-Digit Pickup PIN</div>' +
         '<div style="font-family:monospace;font-size:40px;font-weight:900;letter-spacing:10px;margin:6px 0;">' + data.pickupPin + "</div>" +
         '<div style="font-size:12px;color:#F3E5D0;">Order ID: <strong>' + (data.orderId || "") + "</strong></div>" +
+        "</div>" +
+        '<div style="background:#FFF8EE;border:1px solid #E5D4C0;border-radius:12px;padding:14px;font-size:13px;line-height:1.7;margin-bottom:18px;">' +
+        '<div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#8B1E24;font-weight:800;margin-bottom:6px;">&#128205; Pickup &amp; Event Details</div>' +
+        '<div><strong>Stall:</strong> La Isla Bonita Stall</div>' +
+        '<div><strong>Event:</strong> Jingle Rock 2026</div>' +
+        '<div><strong>Date:</strong> 18 December 2026</div>' +
+        '<div><strong>Venue:</strong> St. John\'s Medical College and Hospital</div>' +
+        '<div style="margin-top:10px;"><a href="' + mapsUrl + '" style="display:inline-block;background:#3B1C1A;color:#FFFDF9;text-decoration:none;font-weight:700;font-size:12px;padding:9px 14px;border-radius:8px;">&#128506; Open Venue in Google Maps</a></div>' +
         "</div>" +
         '<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px;">' + rows + "</table>" +
         '<div style="background:#F7EFE4;border-radius:12px;padding:14px;font-size:13px;line-height:1.8;">' +
@@ -82,8 +98,11 @@ function doPost(e) {
         '<div style="color:#1B5E20;">20% Advance Paid: <strong>&#8377;' + (data.advancePaid || 0) + "</strong></div>" +
         '<div style="color:#8B1E24;font-size:15px;font-weight:700;">80% Balance Due at Pickup: &#8377;' + (data.balanceDue || 0) + "</div>" +
         "</div>" +
-        '<p style="margin:20px 0 6px;font-size:13px;text-align:center;color:#5A463B;">Wishing you a joyful Merry Christmas! &#10024;<br/>Questions? Call or WhatsApp <strong>+91 7829000325</strong></p>' +
-        '<p style="margin:0;font-size:11px;text-align:center;color:#8C7365;">La Isla Bonita &middot; Marcelino\'s — A Dad\'s Love in Every Bite</p>' +
+        '<div style="text-align:center;margin-top:20px;">' +
+        '<p style="margin:0 0 10px;font-size:13px;color:#5A463B;">Wishing you a joyful Merry Christmas! &#10024;<br/>Questions or more orders? Call or WhatsApp <strong>+91 7829000325</strong></p>' +
+        '<a href="' + waUrl + '" style="display:inline-block;background:#25D366;color:#FFFFFF;text-decoration:none;font-weight:800;font-size:13px;padding:11px 20px;border-radius:10px;">&#128172; WhatsApp Us for Orders &amp; Questions</a>' +
+        "</div>" +
+        '<p style="margin:16px 0 0;font-size:11px;text-align:center;color:#8C7365;">La Isla Bonita &middot; Marcelino\'s — A Dad\'s Love in Every Bite</p>' +
         "</div></div>";
 
       GmailApp.sendEmail(

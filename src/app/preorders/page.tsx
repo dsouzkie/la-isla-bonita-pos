@@ -39,6 +39,47 @@ import type { Product } from "@/types/database";
 
 type ViewTab = "verify" | "today" | "tomorrow" | "active" | "closed" | "bake";
 
+const EVENT_MAPS_URL = "https://maps.app.goo.gl/6bUSPSguM8XtSvRW7";
+
+function buildVerifiedWhatsAppUrl(params: {
+  phone: string;
+  customerName: string;
+  orderNo: string;
+  pickupPin: string;
+  itemsSummary: string;
+  advancePaid: number;
+  balanceDue: number;
+}): string {
+  const digits = params.phone.replace(/\D/g, "").slice(-10);
+  const msg = [
+    `Hi ${params.customerName}! 🎄`,
+    ``,
+    `Your cake pre-order *${params.orderNo}* with *La Isla Bonita × Marcelino's* has been *successfully verified*! ✅`,
+    ``,
+    `🔑 *Your 4-Digit Pickup PIN:* *${params.pickupPin}*`,
+    ``,
+    `📍 *Pickup Details:*`,
+    `• Stall: La Isla Bonita Stall`,
+    `• Event: Jingle Rock 2026`,
+    `• Date: 18 December 2026`,
+    `• Venue: St. John's Medical College and Hospital`,
+    `• Google Maps: ${EVENT_MAPS_URL}`,
+    ``,
+    `🍰 *Order:* ${params.itemsSummary}`,
+    ...(params.advancePaid > 0
+      ? [
+          `✅ 20% Advance Paid: ${formatINR(params.advancePaid)}`,
+          `💳 Balance Due at Pickup: *${formatINR(params.balanceDue)}*`,
+        ]
+      : [`💳 Amount Payable at Pickup: *${formatINR(params.balanceDue)}*`]),
+    ``,
+    `Just tell us your 4-digit PIN at our stall to collect your order!`,
+    `Wishing you a joyful Merry Christmas! ✨`,
+    `— La Isla Bonita (+91 7829000325)`,
+  ].join("\n");
+  return `https://wa.me/91${digits}?text=${encodeURIComponent(msg)}`;
+}
+
 const REJECT_REASONS = [
   "Payment not received",
   "Amount mismatch",
@@ -68,6 +109,8 @@ export default function PreordersPage() {
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<AdminPreorderRecord | null>(null);
   const [rejectReason, setRejectReason] = useState(REJECT_REASONS[0]);
+  const [justApprovedOrder, setJustApprovedOrder] =
+    useState<AdminPreorderRecord | null>(null);
   const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
@@ -117,6 +160,7 @@ export default function PreordersPage() {
     setToast(null);
     try {
       await adminApprovePreorder(order.id);
+      setJustApprovedOrder(order);
       setToast({
         type: "ok",
         text: `Approved ${order.order_id} (PIN ${order.pickup_pin}) — now live in POS Pickup tab!`,
@@ -377,6 +421,54 @@ export default function PreordersPage() {
             )}
           </div>
         </div>
+
+        {justApprovedOrder && (
+          <div className="p-4 rounded-2xl bg-[#25D366]/10 border-2 border-[#25D366]/50 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+            <div className="space-y-0.5">
+              <div className="text-sm font-extrabold text-pine flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>
+                  {justApprovedOrder.order_id} verified! Send confirmation to{" "}
+                  {justApprovedOrder.customer_name}
+                </span>
+              </div>
+              <p className="text-xs text-espresso/75">
+                PIN <strong className="font-mono">{justApprovedOrder.pickup_pin}</strong> ·{" "}
+                {justApprovedOrder.customer_phone} · Balance:{" "}
+                <strong>{formatINR(justApprovedOrder.balance_due)}</strong>
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <a
+                href={buildVerifiedWhatsAppUrl({
+                  phone: justApprovedOrder.customer_phone,
+                  customerName: justApprovedOrder.customer_name,
+                  orderNo: justApprovedOrder.order_id,
+                  pickupPin: justApprovedOrder.pickup_pin,
+                  itemsSummary: justApprovedOrder.items
+                    .map((it) => `${it.name} × ${it.qty}`)
+                    .join(", "),
+                  advancePaid: justApprovedOrder.advance_paid,
+                  balanceDue: justApprovedOrder.balance_due,
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-extrabold text-xs sm:text-sm shadow-sm"
+              >
+                <Share2 className="w-4 h-4" />
+                <span>Send Verified on WhatsApp</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => setJustApprovedOrder(null)}
+                className="p-2 rounded-xl border border-border-warm bg-white text-espresso/60 hover:text-espresso cursor-pointer"
+                aria-label="Dismiss"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {toast && (
           <div
@@ -776,15 +868,23 @@ export default function PreordersPage() {
                           </button>
                         )}
                         <a
-                          href={`https://wa.me/91${po.customer_phone}?text=${encodeURIComponent(
-                            `Hi ${po.customer_name}, your Marcelino's by La Isla Bonita pre-order ${po.order_no} (Pickup Code: ${po.pickup_code}) is ${po.status === "ready" ? "ready for pickup" : `scheduled for ${po.pickup_date}`}! Amount payable at stall: ${formatINR(po.total)}.`
-                          )}`}
+                          href={buildVerifiedWhatsAppUrl({
+                            phone: po.customer_phone,
+                            customerName: po.customer_name,
+                            orderNo: po.order_no,
+                            pickupPin: po.pickup_code,
+                            itemsSummary: po.items
+                              .map((it) => `${it.product_name} × ${it.quantity}`)
+                              .join(", "),
+                            advancePaid: Number(po.advance_amount ?? 0),
+                            balanceDue: Number(po.balance_amount ?? po.total),
+                          })}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-pine/12 text-pine font-bold text-xs"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold text-xs shadow-xs"
                         >
                           <Share2 className="w-3.5 h-3.5" />
-                          <span>WhatsApp</span>
+                          <span>Send Verified on WhatsApp</span>
                         </a>
                         {["booked", "ready"].includes(po.status) && (
                           <button

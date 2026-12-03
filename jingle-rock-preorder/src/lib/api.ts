@@ -165,6 +165,7 @@ export async function callApi<T>(
           discountedTotal: Number(result.total ?? result.discounted_total ?? 0),
           advancePaid: Number(result.advance_amount ?? result.advance_paid ?? 0),
           balanceDue: Number(result.balance_amount ?? result.balance_due ?? 0),
+          mapsUrl: "https://maps.app.goo.gl/6bUSPSguM8XtSvRW7",
         }),
       }).catch(() => {});
     }

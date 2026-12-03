@@ -11,9 +11,10 @@ export default function App() {
   const [config, setConfig] = useState<PublicConfig>(FALLBACK_PUBLIC_CONFIG);
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
-      return window.localStorage.getItem("lib_jr2026_dark") === "1";
+      const saved = window.localStorage.getItem("lib_jr2026_theme_v2");
+      return saved === null ? true : saved === "dark";
     } catch {
-      return false;
+      return true;
     }
   });
 
@@ -24,7 +25,7 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle("dark", darkMode);
     try {
-      window.localStorage.setItem("lib_jr2026_dark", darkMode ? "1" : "0");
+      window.localStorage.setItem("lib_jr2026_theme_v2", darkMode ? "dark" : "light");
     } catch {
       // ignore
     }
