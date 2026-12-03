@@ -1151,12 +1151,18 @@ export function CustomerFlow({
             </div>
 
             {/* Provisional Verification Notice */}
-            <div className="text-left p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-600/50 text-amber-950 dark:text-amber-200 text-xs leading-relaxed">
-              <strong>Provisional Acknowledgment:</strong> Your payment screenshot
-              will be reviewed by our team and an{" "}
-              <strong>official confirmation email</strong> will be sent within{" "}
-              <strong>24 hours</strong>. This pre-order is valid for pickup once
-              verified.
+            <div className="text-left p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-600/50 text-amber-950 dark:text-amber-200 text-xs leading-relaxed space-y-1.5">
+              <div>
+                <strong>Provisional Acknowledgment:</strong> Your payment
+                screenshot will be reviewed by our team and an{" "}
+                <strong>official confirmation email</strong> will be sent within{" "}
+                <strong>24 hours</strong>. This pre-order is valid for pickup
+                once verified.
+              </div>
+              <div className="font-semibold">
+                📩 Tip: Please check your <strong>Spam / Junk</strong> folder too
+                — both this email and your verification email may land in Spam.
+              </div>
             </div>
 
             {/* Huge 4-Digit Pickup PIN Card */}
