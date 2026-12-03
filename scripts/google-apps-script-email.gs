@@ -69,12 +69,9 @@ function doPost(e) {
       }).join("");
 
       const mapsUrl =
-        data.mapsUrl || "https://maps.app.goo.gl/6bUSPSguM8XtSvRW7";
+        "https://www.google.com/maps/place/St.+John's+Medical+College+Hospital/@12.9295368,77.6186969,17z";
       const waUrl =
-        "https://wa.me/917829000325?text=" +
-        encodeURIComponent(
-          "Hi La Isla Bonita! I have a question / would like to place another cake order for Jingle Rock 2026."
-        );
+        "https://api.whatsapp.com/send?phone=917829000325";
 
       const statusBanner = isVerified
         ? '<div style="background:#E8F5E9;border:1.5px solid #2E7D32;border-radius:12px;padding:14px;margin-bottom:18px;font-size:13px;line-height:1.5;color:#1B5E20;">' +
@@ -141,7 +138,6 @@ function doPost(e) {
 
       GmailApp.sendEmail(data.to, subject, plain, {
         name: "La Isla Bonita",
-        replyTo: Session.getActiveUser().getEmail() || undefined,
         htmlBody: html,
       });
 
