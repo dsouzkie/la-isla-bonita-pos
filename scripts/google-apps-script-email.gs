@@ -78,17 +78,17 @@ function doPost(e) {
 
       const statusBanner = isVerified
         ? '<div style="background:#E8F5E9;border:1.5px solid #2E7D32;border-radius:12px;padding:14px;margin-bottom:18px;font-size:13px;line-height:1.5;color:#1B5E20;">' +
-          '<strong>&#9989; Order Officially Verified &amp; Confirmed!</strong><br/>' +
+          '<strong>&#9989; Order Officially Verified &amp; Confirmed</strong><br/>' +
           'Your payment has been verified and your festive cakes are locked in. Show your 4-digit Pickup PIN at the <strong>La Isla Bonita Stall</strong> on <strong>18 December 2026</strong> to collect your order.' +
           "</div>"
         : '<div style="background:#FFF8E1;border:1.5px solid #D97706;border-radius:12px;padding:14px;margin-bottom:18px;font-size:13px;line-height:1.5;color:#78350F;">' +
-          '<strong>&#9203; Provisional Acknowledgment — Pending Verification</strong><br/>' +
+          '<strong>Provisional Acknowledgment &mdash; Pending Verification</strong><br/>' +
           'This is a provisional receipt only and is <strong>not valid for pickup until verified</strong>. Our team will review your payment screenshot and send your official Confirmation Email within <strong>24 hours</strong>.' +
           "</div>";
 
       const headerTitle = isVerified
-        ? "Order Verified &amp; Confirmed! &#9989;"
-        : "Provisional Pre-Order Received &#127876;";
+        ? "Order Verified &amp; Confirmed"
+        : "Provisional Pre-Order Received";
 
       const introLine = isVerified
         ? 'Great news! Your cake pre-order with <strong>La Isla Bonita &times; Marcelino\'s</strong> is now <strong>officially confirmed</strong> for pickup on <strong>18 December 2026</strong>.'
@@ -128,19 +128,20 @@ function doPost(e) {
         '<p style="margin:0 0 10px;font-size:13px;color:#5A463B;">Wishing you a joyful Merry Christmas! &#10024;<br/>Questions or more orders? Call or WhatsApp <strong>+91 7829000325</strong></p>' +
         '<a href="' + waUrl + '" style="display:inline-block;background:#25D366;color:#FFFFFF;text-decoration:none;font-weight:800;font-size:13px;padding:11px 20px;border-radius:10px;">&#128172; WhatsApp Us for Orders &amp; Questions</a>' +
         "</div>" +
-        '<p style="margin:16px 0 0;font-size:11px;text-align:center;color:#8C7365;">La Isla Bonita &middot; Marcelino\'s — A Dad\'s Love in Every Bite</p>' +
+        '<p style="margin:16px 0 0;font-size:11px;text-align:center;color:#8C7365;">La Isla Bonita &middot; Marcelino\'s &mdash; A Dad\'s Love in Every Bite</p>' +
         "</div></div>";
 
       const subject = isVerified
-        ? "Order CONFIRMED! Pickup PIN: " + data.pickupPin + " (" + (data.orderId || "") + ") — La Isla Bonita"
-        : "Provisional Pre-Order Acknowledgment (" + (data.orderId || "") + ") — La Isla Bonita";
+        ? "Order Confirmed - Pickup PIN: " + data.pickupPin + " (" + (data.orderId || "") + ") - La Isla Bonita"
+        : "Provisional Pre-Order Acknowledgment (" + (data.orderId || "") + ") - La Isla Bonita";
 
       const plain = isVerified
-        ? "Your La Isla Bonita cake pre-order is CONFIRMED! Order ID: " + (data.orderId || "") + " | Pickup PIN: " + data.pickupPin + " | La Isla Bonita Stall, Jingle Rock 2026, 18 Dec | Balance Due: Rs." + (data.balanceDue || 0)
+        ? "Your La Isla Bonita cake pre-order is confirmed! Order ID: " + (data.orderId || "") + " | Pickup PIN: " + data.pickupPin + " | La Isla Bonita Stall, Jingle Rock 2026, 18 Dec | Balance Due: Rs." + (data.balanceDue || 0)
         : "Provisional acknowledgment (pending screenshot verification within 24 hours). Order ID: " + (data.orderId || "") + " | PIN: " + data.pickupPin + " | Not valid for pickup until your official confirmation email is sent.";
 
       GmailApp.sendEmail(data.to, subject, plain, {
         name: "La Isla Bonita",
+        replyTo: Session.getActiveUser().getEmail() || undefined,
         htmlBody: html,
       });
 
