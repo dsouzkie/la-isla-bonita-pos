@@ -20,12 +20,12 @@ export interface CakeProduct {
 export const CAKES_CATALOG: CakeProduct[] = [
   {
     id: "plum",
-    name: "Signature Rich Plum Cake",
+    name: "Marcelino's Signature Rich Rum Plum Cake",
     subLabel:
       "Traditional Rum-Soaked Fruits • Whisper of Aromatic Spice • Hint of Coffee",
     alcoholLabel: "Contains alcohol (rum)",
     description:
-      "Crafted from a cherished family recipe, Marcelino's Signature Rich Plum Cake is a dense, velvety celebration bake steeped in warmth and heritage. Imagine a burst of fruity richness, a whisper of aromatic spice, a subtle hint of coffee, and the soul-warming depth of rum-soaked dry fruits, all wrapped up in a little Christmas magic! Warm, deeply flavorful, and perfectly aged, each bite brings you the cozy tradition of a true old-school holiday.",
+      "Crafted from a cherished family recipe, Marcelino's Signature Rich Rum Plum Cake is a dense, velvety celebration bake steeped in warmth and heritage. Imagine a burst of fruity richness, a whisper of aromatic spice, a subtle hint of coffee, and the soul-warming depth of rum-soaked dry fruits, all wrapped up in a little Christmas magic! Warm, deeply flavorful, and perfectly aged, each bite brings you the cozy tradition of a true old-school holiday.",
     highlights: [
       "Made from our vintage family recipe",
       "Slow-soaked in rum with a subtle hint of coffee for a smoother, richer flavor",
