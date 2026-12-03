@@ -341,7 +341,7 @@ export function CustomerFlow({
     step === "cart" ? 1 : step === "checkout" ? 2 : step === "pay" ? 3 : step === "done" ? 4 : 0;
 
   return (
-    <div className="min-h-screen bg-cream dark:bg-[#16100f] text-espresso dark:text-[#f7efe6] pb-28">
+    <div className="min-h-screen overflow-x-hidden bg-cream dark:bg-[#16100f] text-espresso dark:text-[#f7efe6] pb-28">
       {/* Top Bar */}
       <header className="sticky top-0 z-30 bg-mahogany text-cream px-3 py-2.5 shadow-md">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-2">
@@ -470,48 +470,37 @@ export function CustomerFlow({
 
           {/* 2-Cake Quick Selector Cell */}
           <section className="bg-white dark:bg-[#221716] rounded-2xl border border-border-warm dark:border-white/10 p-3.5 shadow-xs space-y-2.5">
-            <div className="text-center">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-wine dark:text-gold">
-                2 Cakes This Season
-              </p>
+            <div className="text-center space-y-1">
+              <div className="inline-flex items-center justify-center gap-1.5 flex-wrap">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-wine dark:text-gold">
+                  We Have 2 Cakes This Season
+                </p>
+                <span className="px-2 py-0.5 rounded-full bg-gold/25 border border-gold/60 text-mahogany dark:text-gold text-[10px] font-extrabold">
+                  {config.discount_percent}% OFF
+                </span>
+              </div>
               <p className="text-[11px] text-espresso/70 dark:text-cream/70">
-                Tap a cake below to jump straight to sizes &amp; add slices
+                Tap a cake to order
               </p>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {CAKES_CATALOG.map((cake: CakeProduct) => {
-                const startOrig =
-                  priceBySku[cake.variants[0].sku] ??
-                  cake.variants[0].originalPrice;
-                const startDisc = round2(
-                  startOrig * (1 - config.discount_percent / 100)
-                );
-                return (
-                  <button
-                    key={cake.id}
-                    type="button"
-                    onClick={() =>
-                      cakeRefs.current[cake.id]?.scrollIntoView({
-                        behavior: "smooth",
-                        block: "start",
-                      })
-                    }
-                    className="flex flex-col items-center justify-between gap-1.5 p-2.5 rounded-xl bg-cream hover:bg-cream-deep dark:bg-white/5 dark:hover:bg-white/10 border border-border-warm dark:border-white/15 text-center transition-colors cursor-pointer"
-                  >
-                    <img
-                      src={cake.images[0]}
-                      alt={cake.name}
-                      className="w-full h-20 rounded-lg object-cover"
-                    />
-                    <span className="font-serif text-xs sm:text-sm font-bold text-mahogany dark:text-gold leading-tight">
-                      {cake.name.replace(/^Marcelino's\s+/i, "")}
-                    </span>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-wine text-white text-[10px] font-extrabold">
-                      From {formatINR(startDisc)} ↓
-                    </span>
-                  </button>
-                );
-              })}
+              {CAKES_CATALOG.map((cake: CakeProduct) => (
+                <button
+                  key={cake.id}
+                  type="button"
+                  onClick={() =>
+                    cakeRefs.current[cake.id]?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "start",
+                    })
+                  }
+                  className="flex items-center justify-center px-3 py-3 rounded-xl bg-wine hover:bg-wine-hover text-white shadow-sm text-center transition-colors cursor-pointer"
+                >
+                  <span className="font-serif text-xs sm:text-sm font-bold text-white leading-snug">
+                    {cake.name}
+                  </span>
+                </button>
+              ))}
             </div>
           </section>
 
@@ -996,7 +985,7 @@ export function CustomerFlow({
                 <div className="text-[11px] opacity-70">
                   UPI app may show banking name: <strong>Maria Sheetal</strong>
                 </div>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-black/30 border border-border-warm dark:border-white/15 font-mono text-xs">
+                <div className="inline-flex items-center gap-1.5 max-w-full px-3 py-1.5 rounded-xl bg-white dark:bg-black/30 border border-border-warm dark:border-white/15 font-mono text-xs break-all">
                   <span>{config.upi_id}</span>
                   <button
                     type="button"
@@ -1119,24 +1108,24 @@ export function CustomerFlow({
           ================================================================ */}
       {step === "done" && confirmed && (
         <main className="max-w-xl mx-auto px-3 sm:px-4 pt-6 space-y-5">
-          <div className="bg-white dark:bg-[#221716] rounded-3xl border border-border-warm dark:border-white/10 p-6 text-center space-y-5 shadow-lg">
+          <div className="bg-white dark:bg-[#221716] rounded-2xl border border-border-warm dark:border-white/10 p-4 sm:p-6 text-center space-y-4 shadow-lg">
             <div className="space-y-1">
-              <h1 className="font-serif text-3xl font-bold text-mahogany dark:text-gold flex items-center justify-center gap-2">
-                <Sparkles className="w-6 h-6 text-gold" />
+              <h1 className="font-serif text-2xl sm:text-3xl font-bold text-mahogany dark:text-gold flex items-center justify-center gap-2">
+                <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 text-gold shrink-0" />
                 <span>Pre-order received!</span>
               </h1>
-              <p className="text-xs opacity-75">
+              <p className="text-xs opacity-75 break-words">
                 Order ID: <strong className="font-mono">{confirmed.order_id}</strong>{" "}
                 · Invoice emailed to <strong>{confirmed.customer_email}</strong>
               </p>
             </div>
 
             {/* Huge 4-Digit Pickup PIN Card */}
-            <div className="p-6 rounded-3xl bg-mahogany text-cream shadow-xl space-y-2">
-              <div className="text-[11px] uppercase tracking-[0.22em] text-gold font-bold">
+            <div className="p-4 sm:p-6 rounded-2xl bg-mahogany text-cream shadow-xl space-y-2">
+              <div className="text-[11px] uppercase tracking-[0.2em] text-gold font-bold">
                 Your 4-Digit Pickup PIN
               </div>
-              <div className="font-mono text-5xl sm:text-6xl font-black tracking-[0.28em] pl-3">
+              <div className="font-mono text-4xl sm:text-6xl font-black tracking-[0.2em] sm:tracking-[0.28em] pl-2">
                 {confirmed.pickup_pin}
               </div>
               <div className="inline-block px-3 py-1 rounded-full bg-gold text-espresso text-xs font-extrabold">
