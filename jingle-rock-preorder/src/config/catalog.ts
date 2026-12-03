@@ -20,7 +20,7 @@ export interface CakeProduct {
 export const CAKES_CATALOG: CakeProduct[] = [
   {
     id: "plum",
-    name: "Marcelino's Signature Rich Plum Cake",
+    name: "Signature Rich Plum Cake",
     subLabel:
       "Traditional Rum-Soaked Fruits • Whisper of Aromatic Spice • Hint of Coffee",
     alcoholLabel: "Contains alcohol (rum)",
