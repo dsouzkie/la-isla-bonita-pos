@@ -736,7 +736,7 @@ export function CustomerFlow({
                       className="w-16 h-16 rounded-xl object-cover border border-border-warm shrink-0"
                     />
                     <div className="flex-1 min-w-0">
-                      <div className="font-bold text-sm leading-snug truncate">
+                      <div className="font-bold text-sm leading-snug break-words">
                         {l.cakeName}
                       </div>
                       <div className="text-xs opacity-70">{l.shortSize}</div>
@@ -913,8 +913,8 @@ export function CustomerFlow({
                 Order Summary ({totalItems} items)
               </div>
               {cartLines.map((l) => (
-                <div key={l.sku} className="flex justify-between gap-2">
-                  <span className="truncate">
+                <div key={l.sku} className="flex items-start justify-between gap-2">
+                  <span className="break-words leading-snug">
                     {l.cakeName} ({l.shortSize}) × {l.qty}
                   </span>
                   <span className="font-bold shrink-0">
@@ -1200,9 +1200,9 @@ export function CustomerFlow({
             {/* Summary */}
             <div className="text-left p-4 rounded-2xl bg-cream dark:bg-white/5 border border-border-warm dark:border-white/10 space-y-2 text-sm">
               {confirmed.items.map((it) => (
-                <div key={it.sku} className="flex justify-between gap-2">
-                  <span className="truncate">
-                    {it.product_name} ({it.size_label}) × {it.qty}
+                <div key={it.sku} className="flex items-start justify-between gap-2">
+                  <span className="break-words leading-snug">
+                    {it.product_name} × {it.qty}
                   </span>
                   <span className="font-bold shrink-0">
                     {formatINR(it.line_total)}
