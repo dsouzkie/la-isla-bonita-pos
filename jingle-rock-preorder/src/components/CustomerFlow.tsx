@@ -454,8 +454,15 @@ export function CustomerFlow({
               />
             </div>
 
-            <div className="relative z-10 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gold/25 border border-gold/60 text-gold text-[11px] font-extrabold">
-              <span>🎄 Pre-order exclusive: Flat {config.discount_percent}% OFF</span>
+            <div className="relative z-10 flex flex-col items-center gap-1">
+              <div className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gold/25 border border-gold/60 text-gold text-[11px] font-extrabold">
+                <span>
+                  🎄 Flat {config.discount_percent}% OFF · Limited Time Only · Closes 17 Dec
+                </span>
+              </div>
+              <p className="text-[11px] font-semibold text-gold/95">
+                Pre-order exclusive · Offer won&apos;t be available at the stall
+              </p>
             </div>
 
             <h1 className="relative z-10 font-serif text-xl sm:text-2xl font-bold leading-snug">
