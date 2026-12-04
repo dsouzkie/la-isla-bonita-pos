@@ -44,12 +44,12 @@ INSERT INTO public.products (
   selling_price, cost_price, stock_qty, low_stock_threshold,
   is_combo, is_active, preorder_enabled
 ) VALUES
-  ('Marcelino''s Signature Rich Rum Plum Cake (250g)', 'PLUM-250', 'Cakes', 'marcelinos', '250g (rectangular loaf/slice)', 450, 171, 0, 5, FALSE, TRUE, TRUE),
-  ('Marcelino''s Signature Rich Rum Plum Cake (500g)', 'PLUM-500', 'Cakes', 'marcelinos', '500g (circular)', 825, 326, 0, 5, FALSE, TRUE, TRUE),
-  ('Marcelino''s Signature Rich Rum Plum Cake (1kg)', 'PLUM-1KG', 'Cakes', 'marcelinos', '1kg (circular)', 1600, 636, 0, 3, FALSE, TRUE, TRUE),
-  ('Marcelino''s Royal Velvet Wine Cake (250g)', 'WINE-250', 'Cakes', 'marcelinos', '250g (rectangular loaf/slice)', 300, 155, 0, 5, FALSE, TRUE, TRUE),
-  ('Marcelino''s Royal Velvet Wine Cake (500g)', 'WINE-500', 'Cakes', 'marcelinos', '500g (circular)', 500, 295, 0, 5, FALSE, TRUE, TRUE),
-  ('Marcelino''s Royal Velvet Wine Cake (1kg)', 'WINE-1KG', 'Cakes', 'marcelinos', '1kg (circular)', 900, 585, 0, 3, FALSE, TRUE, TRUE)
+  ('Marcelino''s Signature Rich Rum Plum Cake (250g)', 'PLUM-250', 'Cakes', 'marcelinos', '250g (rectangular loaf/slice)', 350, 171, 0, 5, FALSE, TRUE, TRUE),
+  ('Marcelino''s Signature Rich Rum Plum Cake (500g)', 'PLUM-500', 'Cakes', 'marcelinos', '500g (circular)', 700, 326, 0, 5, FALSE, TRUE, TRUE),
+  ('Marcelino''s Signature Rich Rum Plum Cake (1kg)', 'PLUM-1KG', 'Cakes', 'marcelinos', '1kg (circular)', 1400, 636, 0, 3, FALSE, TRUE, TRUE),
+  ('Marcelino''s Royal Velvet Wine Cake (250g)', 'WINE-250', 'Cakes', 'marcelinos', '250g (rectangular loaf/slice)', 250, 155, 0, 5, FALSE, TRUE, TRUE),
+  ('Marcelino''s Royal Velvet Wine Cake (500g)', 'WINE-500', 'Cakes', 'marcelinos', '500g (circular)', 450, 295, 0, 5, FALSE, TRUE, TRUE),
+  ('Marcelino''s Royal Velvet Wine Cake (1kg)', 'WINE-1KG', 'Cakes', 'marcelinos', '1kg (circular)', 850, 585, 0, 3, FALSE, TRUE, TRUE)
 ON CONFLICT DO NOTHING;
 
 -- 2b. Set mariamosesdsouza@oksbi as the active primary UPI account
