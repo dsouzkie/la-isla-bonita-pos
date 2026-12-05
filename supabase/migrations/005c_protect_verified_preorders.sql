@@ -47,3 +47,29 @@ CREATE TRIGGER trg_prevent_verified_preorder_item_delete
   BEFORE DELETE ON public.preorder_items
   FOR EACH ROW
   EXECUTE FUNCTION public.prevent_verified_preorder_item_delete();
+
+CREATE OR REPLACE FUNCTION public.prevent_preorder_truncate()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.preorders WHERE approval_status IN ('APPROVED', 'COMPLETED')
+  ) THEN
+    RAISE EXCEPTION 'PROTECTED: Cannot TRUNCATE while verified or completed pre-orders exist.';
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_prevent_preorder_truncate ON public.preorders;
+CREATE TRIGGER trg_prevent_preorder_truncate
+  BEFORE TRUNCATE ON public.preorders
+  FOR EACH STATEMENT
+  EXECUTE FUNCTION public.prevent_preorder_truncate();
+
+DROP TRIGGER IF EXISTS trg_prevent_preorder_items_truncate ON public.preorder_items;
+CREATE TRIGGER trg_prevent_preorder_items_truncate
+  BEFORE TRUNCATE ON public.preorder_items
+  FOR EACH STATEMENT
+  EXECUTE FUNCTION public.prevent_preorder_truncate();
