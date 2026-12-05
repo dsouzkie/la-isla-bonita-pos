@@ -999,12 +999,25 @@ export function CustomerFlow({
               </p>
             </div>
 
-            {/* Dynamic UPI QR */}
-            <div className="flex flex-col items-center gap-2.5 p-3 rounded-xl bg-cream dark:bg-white/5 border border-border-warm dark:border-white/10">
+            {/* Plain Personal UPI QR + Big Clear Amount Box */}
+            <div className="flex flex-col items-center gap-3 p-3.5 rounded-xl bg-cream dark:bg-white/5 border border-border-warm dark:border-white/10">
+              {/* Huge Amount to Pay Box */}
+              <div className="w-full py-3 px-4 rounded-xl bg-mahogany text-cream text-center shadow-sm space-y-0.5">
+                <div className="text-[10px] uppercase tracking-[0.18em] text-gold font-extrabold">
+                  Exact Amount to Enter &amp; Pay Now
+                </div>
+                <div className="font-mono text-3xl sm:text-4xl font-black tracking-tight text-white">
+                  {formatINR(pricing.advance)}
+                </div>
+                <div className="text-[11px] text-cream/80">
+                  Scan QR or copy UPI ID, then enter <strong>{formatINR(pricing.advance)}</strong>
+                </div>
+              </div>
+
               {qrUrl ? (
                 <img
                   src={qrUrl}
-                  alt={`UPI QR for ${formatINR(pricing.advance)}`}
+                  alt={`UPI QR for ${config.payee_name}`}
                   className="w-44 h-44 sm:w-52 sm:h-52 rounded-xl bg-white p-1.5 border border-border-warm shadow-xs"
                 />
               ) : (

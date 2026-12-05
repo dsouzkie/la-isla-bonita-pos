@@ -147,12 +147,12 @@ export function buildUpiLink(params: {
   amount: number;
   orderId: string;
 }): string {
+  // Plain personal UPI QR (without am=) so GPay/PhonePe/Paytm never trigger
+  // NPCI's pre-filled-amount "UPI limit exceeded" anti-fraud block on Gallery scans.
   const qs = new URLSearchParams({
     pa: params.upiId.trim(),
     pn: params.payeeName.trim() || "La Isla Bonita",
-    am: String(params.amount),
     cu: "INR",
-    tn: `Order${params.orderId}`,
   });
   return `upi://pay?${qs.toString()}`;
 }
