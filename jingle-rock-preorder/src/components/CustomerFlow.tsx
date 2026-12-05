@@ -18,7 +18,6 @@ import {
   MapPin,
   Moon,
   Sun,
-  Smartphone,
   AlertTriangle,
 } from "lucide-react";
 import {
@@ -1042,13 +1041,36 @@ export function CustomerFlow({
                 </div>
               </div>
 
-              <a
-                href={upiDeepLink}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[48px] rounded-xl bg-pine text-white font-bold text-sm shadow-sm"
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(config.upi_id);
+                  setCopiedUpi(true);
+                  setTimeout(() => setCopiedUpi(false), 3000);
+                }}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-xl bg-pine hover:bg-pine/90 text-white font-extrabold text-sm shadow-sm cursor-pointer"
               >
-                <Smartphone className="w-4 h-4" />
-                <span>Pay {formatINR(pricing.advance)} with UPI App</span>
-              </a>
+                {copiedUpi ? (
+                  <>
+                    <Check className="w-4 h-4" />
+                    <span>Copied! Now paste in GPay / PhonePe / Paytm</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4" />
+                    <span>Copy UPI ID ({config.upi_id})</span>
+                  </>
+                )}
+              </button>
+
+              <div className="w-full text-left p-2.5 rounded-xl bg-white/80 dark:bg-black/25 border border-border-warm dark:border-white/10 text-[11px] leading-relaxed space-y-1">
+                <div>
+                  <strong>Paying on this phone?</strong> Tap <strong>Copy UPI ID</strong> above → open <strong>GPay / PhonePe / Paytm</strong> → tap <strong>Pay UPI ID</strong> → paste <strong className="font-mono">{config.upi_id}</strong> &amp; pay <strong>{formatINR(pricing.advance)}</strong>.
+                </div>
+                <div className="opacity-75">
+                  <strong>Using another phone?</strong> Simply scan the QR code above.
+                </div>
+              </div>
             </div>
 
             {/* Screenshot Upload (Mandatory) */}
