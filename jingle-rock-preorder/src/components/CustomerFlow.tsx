@@ -362,7 +362,7 @@ export function CustomerFlow({
       const loaded = await loadRazorpayScript();
       if (!loaded || !window.Razorpay) {
         throw new Error(
-          "Could not load Razorpay Checkout. Please check your internet or use Manual UPI below."
+          "Could not load Razorpay Checkout. Please check your internet connection and try again."
         );
       }
 
@@ -378,6 +378,8 @@ export function CustomerFlow({
       });
       const orderData = (await createRes.json()) as {
         order_id?: string;
+        preorder_no?: string;
+        pickup_pin?: string;
         amount_paise?: number;
         key_id?: string;
         error?: string;
@@ -385,16 +387,23 @@ export function CustomerFlow({
       if (!createRes.ok || !orderData.order_id || !orderData.key_id) {
         throw new Error(
           orderData.error ||
-            "Online Razorpay checkout is temporarily unavailable. Please use Manual UPI below."
+            "Online Razorpay checkout is temporarily unavailable. Please try again."
         );
       }
+
+      const refNote =
+        orderData.preorder_no && orderData.pickup_pin
+          ? `Order ${orderData.preorder_no} | PIN ${orderData.pickup_pin}`
+          : orderData.preorder_no
+            ? `Order ${orderData.preorder_no}`
+            : "La Isla Bonita Pre-Order";
 
       const rzp = new window.Razorpay({
         key: orderData.key_id,
         amount: orderData.amount_paise,
         currency: "INR",
         name: "La Isla Bonita",
-        description: "Jingle Rock 2026 Cake Pre-Order (20% Advance)",
+        description: refNote,
         image: `${window.location.origin}/images/la-isla-bonita.png`,
         order_id: orderData.order_id,
         prefill: {
@@ -403,6 +412,8 @@ export function CustomerFlow({
           contact: `+91${cleanPhone}`,
         },
         notes: {
+          order_id: orderData.preorder_no || "",
+          pickup_pin: orderData.pickup_pin || "",
           event: "Jingle Rock 2026",
           pickup_date: "18 Dec 2026",
         },
@@ -423,6 +434,8 @@ export function CustomerFlow({
                 razorpay_order_id: resp.razorpay_order_id,
                 razorpay_payment_id: resp.razorpay_payment_id,
                 razorpay_signature: resp.razorpay_signature,
+                preorder_no: orderData.preorder_no || "",
+                pickup_pin: orderData.pickup_pin || "",
                 items: cartLines.map((l) => ({ sku: l.sku, qty: l.qty })),
                 customer_name: name.trim(),
                 customer_phone: cleanPhone,

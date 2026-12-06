@@ -113,7 +113,31 @@ async function handleCreateOrder(request, env) {
     return json({ error: "Advance amount must be at least ₹1." }, 400);
   }
 
-  const receipt = `JR_${Date.now()}`.slice(0, 40);
+  // Reserve the exact Order ID (JR-XXXX) and 4-digit Pickup PIN so Razorpay & GPay notes show them
+  let preorderNo = `JR_${Date.now()}`.slice(0, 20);
+  let pickupPin = String(Math.floor(1000 + Math.random() * 9000));
+  try {
+    const refRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/rpc/reserve_preorder_ref`,
+      {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          "Content-Type": "application/json",
+        },
+        body: "{}",
+      }
+    );
+    if (refRes.ok) {
+      const refData = await refRes.json();
+      if (refData?.order_id) preorderNo = String(refData.order_id);
+      if (refData?.pickup_pin) pickupPin = String(refData.pickup_pin);
+    }
+  } catch {
+    // Fallback to generated values above
+  }
+
+  const receipt = preorderNo.slice(0, 40);
   const auth = btoa(`${keyId}:${keySecret}`);
 
   const rzpRes = await fetch("https://api.razorpay.com/v1/orders", {
@@ -127,6 +151,8 @@ async function handleCreateOrder(request, env) {
       currency: "INR",
       receipt,
       notes: {
+        order_id: preorderNo,
+        pickup_pin: pickupPin,
         source: "jingle-rock-2026",
         customer_name: String(body.customer_name || "").slice(0, 80),
         customer_phone: String(body.customer_phone || "").slice(0, 20),
@@ -144,6 +170,8 @@ async function handleCreateOrder(request, env) {
 
   return json({
     order_id: rzpData.id,
+    preorder_no: preorderNo,
+    pickup_pin: pickupPin,
     amount_paise: amountPaise,
     amount_inr: advanceInr,
     key_id: keyId,
@@ -196,6 +224,8 @@ async function handleVerifyPayment(request, env, ctx) {
         p_razorpay_order_id: rzpOrderId,
         p_razorpay_payment_id: rzpPaymentId,
         p_notes: body.notes || null,
+        p_preferred_order_no: body.preorder_no || null,
+        p_preferred_pickup_code: body.pickup_pin || null,
       }),
     }
   );
