@@ -196,6 +196,9 @@ export function CustomerFlow({
 
   // Confirmation
   const [confirmed, setConfirmed] = useState<ConfirmedOrder | null>(null);
+  const [activePolicy, setActivePolicy] = useState<
+    null | "contact" | "terms" | "privacy" | "refund" | "shipping"
+  >(null);
   const cakeRefs = useRef<Record<string, HTMLElement | null>>({});
 
   // Dynamic price override from Google Sheet config if loaded
@@ -1323,6 +1326,175 @@ export function CustomerFlow({
             </div>
           </div>
         </main>
+      )}
+
+      {/* Policy Footer (Razorpay & Customer Transparency) */}
+      <footer className="max-w-3xl mx-auto px-4 pt-8 pb-6 mt-6 border-t border-border-warm/60 dark:border-white/10 text-center space-y-2.5 text-[11px] text-espresso/70 dark:text-cream/65">
+        <div className="font-bold text-mahogany dark:text-gold">
+          La Isla Bonita × Marcelino&apos;s · Bengaluru, Karnataka
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 font-semibold">
+          <button
+            type="button"
+            onClick={() => setActivePolicy("contact")}
+            className="hover:underline cursor-pointer"
+          >
+            Contact Us
+          </button>
+          <button
+            type="button"
+            onClick={() => setActivePolicy("terms")}
+            className="hover:underline cursor-pointer"
+          >
+            Terms &amp; Conditions
+          </button>
+          <button
+            type="button"
+            onClick={() => setActivePolicy("privacy")}
+            className="hover:underline cursor-pointer"
+          >
+            Privacy Policy
+          </button>
+          <button
+            type="button"
+            onClick={() => setActivePolicy("refund")}
+            className="hover:underline cursor-pointer"
+          >
+            Cancellation &amp; Refund Policy
+          </button>
+          <button
+            type="button"
+            onClick={() => setActivePolicy("shipping")}
+            className="hover:underline cursor-pointer"
+          >
+            Pickup &amp; Delivery Policy
+          </button>
+        </div>
+        <div className="opacity-70">
+          Operated by Maria Sheetal M D&apos;Souza · Support: {config.support_phone}
+        </div>
+      </footer>
+
+      {/* Policy Detail Modal */}
+      {activePolicy && (
+        <div
+          onClick={() => setActivePolicy(null)}
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-[#221716] text-espresso dark:text-[#f7efe6] w-full max-w-lg max-h-[85vh] rounded-2xl border border-border-warm dark:border-white/15 shadow-2xl overflow-hidden flex flex-col"
+          >
+            <div className="px-5 py-3.5 bg-mahogany text-cream flex items-center justify-between">
+              <h2 className="font-serif text-lg font-bold">
+                {activePolicy === "contact" && "Contact Us"}
+                {activePolicy === "terms" && "Terms & Conditions"}
+                {activePolicy === "privacy" && "Privacy Policy"}
+                {activePolicy === "refund" && "Cancellation & Refund Policy"}
+                {activePolicy === "shipping" && "Pickup & Delivery Policy"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setActivePolicy(null)}
+                className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            <div className="p-5 overflow-y-auto space-y-3 text-xs sm:text-sm leading-relaxed">
+              {activePolicy === "contact" && (
+                <>
+                  <p>
+                    <strong>Business Name:</strong> La Isla Bonita (featuring
+                    Marcelino&apos;s Festive Cakes)
+                  </p>
+                  <p>
+                    <strong>Proprietor:</strong> Maria Sheetal M D&apos;Souza
+                  </p>
+                  <p>
+                    <strong>Phone / WhatsApp:</strong> {config.support_phone}
+                  </p>
+                  <p>
+                    <strong>Event Pickup Location:</strong> La Isla Bonita Stall,
+                    Jingle Rock 2026, St. John&apos;s Medical College and
+                    Hospital, Koramangala, Bengaluru, Karnataka 560034, India.
+                  </p>
+                </>
+              )}
+              {activePolicy === "terms" && (
+                <>
+                  <p>
+                    By placing a pre-order on this website, you agree to reserve
+                    handcrafted festive cakes from La Isla Bonita × Marcelino&apos;s
+                    by paying a 20% Festive Reservation Advance.
+                  </p>
+                  <p>
+                    All prices are listed in Indian Rupees (INR). Pre-order
+                    discounts (10% off) apply exclusively to advance online
+                    bookings placed before pre-orders close on 17 December 2026.
+                  </p>
+                  <p>
+                    The remaining 80% balance is payable at the La Isla Bonita
+                    Stall on 18 December 2026 upon presenting your 4-digit Pickup
+                    PIN.
+                  </p>
+                </>
+              )}
+              {activePolicy === "privacy" && (
+                <>
+                  <p>
+                    We collect only your name, 10-digit mobile number, email
+                    address, and order details strictly to confirm your cake
+                    pre-order, issue your 4-digit Pickup PIN, and coordinate
+                    pickup on 18 December 2026.
+                  </p>
+                  <p>
+                    We never sell, rent, or share your personal information with
+                    third parties for marketing. For data removal requests,
+                    contact us at {config.support_phone}.
+                  </p>
+                </>
+              )}
+              {activePolicy === "refund" && (
+                <>
+                  <p>
+                    <strong>Cancellations:</strong> Because all festive cakes are
+                    freshly baked in small batches to order, cancellation requests
+                    must be made at least 48 hours before the pickup date (on or
+                    before 16 December 2026) by calling or WhatsApping{" "}
+                    {config.support_phone}.
+                  </p>
+                  <p>
+                    <strong>Refunds:</strong> Approved cancellation refunds or
+                    duplicate payment refunds are processed back to the original
+                    payment method within 5–7 business days.
+                  </p>
+                  <p>
+                    <strong>No-shows:</strong> Orders not collected on 18 December
+                    2026 without prior notice are non-refundable due to the
+                    perishable nature of bakery items.
+                  </p>
+                </>
+              )}
+              {activePolicy === "shipping" && (
+                <>
+                  <p>
+                    <strong>In-Person Stall Pickup Only:</strong> All pre-orders
+                    are for in-person collection at the{" "}
+                    <strong>La Isla Bonita Stall</strong> during{" "}
+                    <strong>Jingle Rock 2026</strong> on{" "}
+                    <strong>18 December 2026</strong> at St. John&apos;s Medical
+                    College and Hospital, Bengaluru.
+                  </p>
+                  <p>
+                    No courier shipping is involved. Please present your 4-digit
+                    Pickup PIN at the stall to collect your freshly packed order.
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Sticky Bottom Cart Bar (Catalog only, appears once cart has items) */}
