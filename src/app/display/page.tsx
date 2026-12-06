@@ -218,7 +218,7 @@ export default function CustomerDisplayPage() {
   const discountTotal = Number(displayState.discountTotal ?? 0);
 
   return (
-    <div className="min-h-screen w-full bg-parchment text-espresso flex flex-col relative overflow-hidden select-none">
+    <div className="h-screen w-full bg-parchment text-espresso flex flex-col relative overflow-hidden select-none">
       {/* Subtle top-right staff controls (barely visible until hovered) */}
       <div className="fixed top-4 right-4 z-30 flex items-center gap-2 opacity-30 hover:opacity-100 transition-opacity">
         <Link
@@ -320,40 +320,40 @@ export default function CustomerDisplayPage() {
       )}
 
       {/* ====================================================================
-          STATE 2: ORDER CONFIRMED (Hello Name + Item List + HUGE Amount + Custom UPI QR)
+          STATE 2: ORDER CONFIRMED (Fits 100% in Half-Screen Laptop — ZERO Scrolling!)
           ==================================================================== */}
       {displayState.status === "order_confirmed" && (
-        <main className="flex-1 flex flex-col lg:flex-row items-stretch justify-center max-w-7xl w-full mx-auto p-6 sm:p-10 gap-8">
-          {/* Left: Greeting + Item List + HUGE Amount */}
-          <div className="flex-1 flex flex-col justify-between bg-white rounded-3xl border border-border-warm shadow-lg p-7 sm:p-9">
-            <div className="space-y-6">
+        <main className="flex-1 min-h-0 flex flex-col xl:flex-row items-stretch justify-center max-w-7xl w-full mx-auto p-3 sm:p-5 gap-3 sm:gap-5 overflow-hidden">
+          {/* Top / Left: Compact Greeting + Item List + HUGE Amount */}
+          <div className="flex-1 min-h-0 flex flex-col justify-between bg-white rounded-3xl border border-border-warm shadow-lg p-4 sm:p-6 overflow-hidden">
+            <div className="space-y-3 min-h-0 flex flex-col">
               {/* Brand header + Greeting */}
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3 shrink-0">
                 <img
                   src="/assets/brands/la-isla-bonita.png"
                   alt="La Isla Bonita"
-                  className="w-16 h-16 rounded-full object-cover border-2 border-gold/80 shadow-xs shrink-0"
+                  className="w-11 h-11 sm:w-14 sm:h-14 rounded-full object-cover border-2 border-gold/80 shadow-xs shrink-0"
                 />
                 <div className="min-w-0">
-                  <p className="text-xs font-bold uppercase tracking-widest text-pine">
+                  <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-pine">
                     La Isla Bonita
                   </p>
-                  <h1 className="font-serif text-4xl sm:text-5xl font-bold text-mahogany leading-tight truncate">
+                  <h1 className="font-serif text-2xl sm:text-3xl xl:text-4xl font-bold text-mahogany leading-tight truncate">
                     {firstName ? `Hello, ${firstName}!` : "Hello!"}
                   </h1>
                 </div>
               </div>
 
-              {/* Compact Item List & Price Details */}
+              {/* Compact Item List */}
               {items.length > 0 && (
-                <div className="border-t border-b border-parchment-deep py-4 space-y-2.5 max-h-[38vh] overflow-y-auto pr-1">
+                <div className="border-t border-b border-parchment-deep py-2.5 space-y-1.5 overflow-y-auto min-h-0 flex-1 pr-1">
                   {items.map((item, idx) => (
                     <div
                       key={`${item.name}-${idx}`}
-                      className="flex items-baseline justify-between gap-4 text-base sm:text-lg"
+                      className="flex items-baseline justify-between gap-3 text-sm sm:text-base"
                     >
-                      <div className="flex items-baseline gap-2.5 min-w-0">
-                        <span className="px-2 py-0.5 rounded-lg bg-parchment border border-border-warm font-bold text-mahogany text-sm shrink-0">
+                      <div className="flex items-baseline gap-2 min-w-0">
+                        <span className="px-1.5 py-0.5 rounded-md bg-parchment border border-border-warm font-bold text-mahogany text-xs shrink-0">
                           {item.qty}×
                         </span>
                         <span className="font-medium text-espresso truncate">
@@ -366,7 +366,7 @@ export default function CustomerDisplayPage() {
                     </div>
                   ))}
                   {discountTotal > 0 && (
-                    <div className="flex items-center justify-between pt-2 border-t border-dashed border-border-warm text-sm sm:text-base font-bold text-pine">
+                    <div className="flex items-center justify-between pt-1.5 border-t border-dashed border-border-warm text-xs sm:text-sm font-bold text-pine">
                       <span>You saved</span>
                       <span>-{formatINR(discountTotal)}</span>
                     </div>
@@ -376,25 +376,25 @@ export default function CustomerDisplayPage() {
             </div>
 
             {/* HUGE Amount Display */}
-            <div className="pt-6 space-y-2">
-              <p className="text-sm sm:text-base font-bold uppercase tracking-widest text-espresso/60">
+            <div className="pt-3 shrink-0 space-y-1">
+              <p className="text-xs sm:text-sm font-bold uppercase tracking-widest text-espresso/60">
                 {displayState.paymentMode === "Split"
                   ? "Amount to Scan via UPI"
                   : displayState.paymentMode === "Cash"
                     ? "Total Cash Due"
                     : "Amount to Pay"}
               </p>
-              <div className="text-6xl sm:text-7xl xl:text-8xl font-extrabold text-cranberry tracking-tight leading-none">
+              <div className="text-4xl sm:text-5xl xl:text-7xl font-extrabold text-cranberry tracking-tight leading-none">
                 {formatINR(
                   displayState.paymentMode === "Split" ? upiAmount : totalAmount
                 )}
               </div>
               {displayState.paymentMode === "Split" && (
-                <div className="flex flex-wrap items-center gap-3 pt-2 text-base font-bold text-mahogany">
-                  <span className="px-3 py-1 rounded-full bg-parchment border border-border-warm">
-                    Bill Total: {formatINR(totalAmount)}
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-xs sm:text-sm font-bold text-mahogany">
+                  <span className="px-2.5 py-0.5 rounded-full bg-parchment border border-border-warm">
+                    Bill: {formatINR(totalAmount)}
                   </span>
-                  <span className="px-3 py-1 rounded-full bg-pine/10 text-pine border border-pine/20">
+                  <span className="px-2.5 py-0.5 rounded-full bg-pine/10 text-pine border border-pine/20">
                     + Cash: {formatINR(cashAmount)}
                   </span>
                 </div>
@@ -402,11 +402,11 @@ export default function CustomerDisplayPage() {
             </div>
           </div>
 
-          {/* Right: Pure Large Cropped Razorpay QR Only (No fallback flash, no extra names/logos) */}
+          {/* Bottom / Right: Pure Large Cropped Razorpay QR Only (Fits cleanly in half-screen without scrolling) */}
           {showUpiQr ? (
-            <div className="lg:w-[460px] xl:w-[520px] bg-mahogany text-parchment rounded-3xl shadow-2xl p-7 sm:p-9 flex flex-col items-center justify-center text-center space-y-5">
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/15 text-gold text-xs font-bold uppercase tracking-widest">
-                <Smartphone className="w-4 h-4" />
+            <div className="xl:w-[440px] shrink-0 bg-mahogany text-parchment rounded-3xl shadow-2xl p-4 sm:p-6 flex flex-col items-center justify-center text-center space-y-3">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/15 text-gold text-[11px] font-bold uppercase tracking-widest">
+                <Smartphone className="w-3.5 h-3.5" />
                 <span>Scan &amp; Pay with any UPI App</span>
               </div>
 
@@ -414,31 +414,31 @@ export default function CustomerDisplayPage() {
                 <CroppedRazorpayQr
                   imageUrl={displayState.qrImageUrl}
                   alt={`UPI QR for ${formatINR(upiAmount)}`}
-                  className="w-80 h-80 sm:w-96 sm:h-96 shadow-2xl border-4 border-white"
+                  className="w-56 h-56 sm:w-64 sm:h-64 xl:w-80 xl:h-80 shadow-2xl border-4 border-white"
                 />
               ) : (
-                <div className="w-80 h-80 sm:w-96 sm:h-96 rounded-3xl bg-white flex flex-col items-center justify-center gap-3 text-espresso/70 shadow-xl">
-                  <Loader2 className="w-10 h-10 animate-spin text-mahogany" />
-                  <span className="text-sm font-bold">Generating Payment QR…</span>
+                <div className="w-56 h-56 sm:w-64 sm:h-64 xl:w-80 xl:h-80 rounded-3xl bg-white flex flex-col items-center justify-center gap-3 text-espresso/70 shadow-xl">
+                  <Loader2 className="w-9 h-9 animate-spin text-mahogany" />
+                  <span className="text-xs sm:text-sm font-bold">Generating Payment QR…</span>
                 </div>
               )}
 
-              <p className="text-sm font-semibold text-parchment/85">
+              <p className="text-xs font-semibold text-parchment/85">
                 GPay · PhonePe · Paytm · BHIM · Any UPI App
               </p>
             </div>
           ) : (
-            <div className="lg:w-[400px] bg-mahogany text-parchment rounded-3xl shadow-2xl p-8 flex flex-col items-center justify-center text-center space-y-5">
+            <div className="xl:w-[380px] shrink-0 bg-mahogany text-parchment rounded-3xl shadow-2xl p-6 flex flex-col items-center justify-center text-center space-y-4">
               <img
                 src="/assets/brands/la-isla-bonita.png"
                 alt="La Isla Bonita"
-                className="w-40 h-40 rounded-full object-cover border-4 border-gold/70 shadow-lg"
+                className="w-28 h-28 sm:w-36 sm:h-36 rounded-full object-cover border-4 border-gold/70 shadow-lg"
               />
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/15 text-gold text-sm font-bold">
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/15 text-gold text-sm font-bold">
                 <Banknote className="w-5 h-5" />
                 <span>Cash Payment</span>
               </div>
-              <p className="text-parchment/85 text-base">
+              <p className="text-parchment/85 text-sm sm:text-base">
                 Please pay at the counter. Thank you for shopping with us!
               </p>
             </div>

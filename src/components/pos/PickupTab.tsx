@@ -285,15 +285,11 @@ export function PickupTab({
     if (!selected || submitting) return;
     setError(null);
 
-    if (paymentMode === "UPI" && balanceDue > 0 && !hasValidUpi) {
-      setError("No valid active UPI account configured in Settings.");
-      return;
-    }
     if (
       paymentMode === "Split" &&
-      (!hasValidUpi || !splitValid || !splitUpiTicked || !splitCashTicked)
+      (!splitValid || !splitUpiTicked)
     ) {
-      setError("Confirm both UPI and Cash split amounts first.");
+      setError("Complete the UPI split payment first.");
       return;
     }
 

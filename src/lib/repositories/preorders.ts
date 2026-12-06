@@ -324,6 +324,24 @@ export async function markPreorderT1Sent(id: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+export async function unmarkPreorderWhatsAppSent(id: string): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const supabase = getSupabaseBrowserClient()!;
+  const { error } = await supabase.rpc("unmark_preorder_whatsapp_sent", {
+    p_preorder_id: id,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function unmarkPreorderT1Sent(id: string): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const supabase = getSupabaseBrowserClient()!;
+  const { error } = await supabase.rpc("unmark_preorder_t1_sent", {
+    p_preorder_id: id,
+  });
+  if (error) throw new Error(error.message);
+}
+
 export async function adminCreateBulkPreorder(input: {
   items: { product_id: string; quantity: number }[];
   customer_name: string;

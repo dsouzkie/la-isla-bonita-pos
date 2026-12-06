@@ -73,19 +73,51 @@ export function UpiQrCard({
   onQrReadyRef.current = onQrReady;
   onRazorpayPaidRef.current = onRazorpayPaid;
 
-  // 1. Create a live Razorpay single-use Dynamic UPI QR immediately (NO fallback QR flash!)
+  // 1. Create (or reuse cached) live Razorpay single-use Dynamic UPI QR (NO fallback QR flash!)
   useEffect(() => {
     paidFiredRef.current = false;
     setRzpPaid(false);
-    setRzpQrId(null);
-    setRzpImageUrl(null);
     setQrError(null);
-    onQrReadyRef.current?.(null);
 
     if (amount < 1 || !reference) {
+      setRzpQrId(null);
+      setRzpImageUrl(null);
+      onQrReadyRef.current?.(null);
       setRzpLoading(false);
       return;
     }
+
+    const cacheKey = `rzp_qr_${reference}_${Math.round(amount * 100)}`;
+    if (retryTick === 0 && typeof window !== "undefined") {
+      try {
+        const cachedRaw = window.sessionStorage.getItem(cacheKey);
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw) as {
+            qr_id: string;
+            image_url: string;
+            createdAt: number;
+          };
+          // Reuse same QR for up to 12 minutes so re-renders / refreshes never replace a scanned QR!
+          if (
+            cached.qr_id &&
+            cached.image_url &&
+            Date.now() - cached.createdAt < 12 * 60 * 1000
+          ) {
+            setRzpQrId(cached.qr_id);
+            setRzpImageUrl(cached.image_url);
+            setRzpLoading(false);
+            onQrReadyRef.current?.(cached.image_url);
+            return;
+          }
+        }
+      } catch {
+        // ignore cache error
+      }
+    }
+
+    setRzpQrId(null);
+    setRzpImageUrl(null);
+    onQrReadyRef.current?.(null);
 
     let active = true;
     setRzpLoading(true);
@@ -108,6 +140,18 @@ export function UpiQrCard({
         };
         if (!active) return;
         if (data.enabled && data.qr_id && data.image_url) {
+          try {
+            window.sessionStorage.setItem(
+              cacheKey,
+              JSON.stringify({
+                qr_id: data.qr_id,
+                image_url: data.image_url,
+                createdAt: Date.now(),
+              })
+            );
+          } catch {
+            // ignore storage quota
+          }
           setRzpQrId(data.qr_id);
           setRzpImageUrl(data.image_url);
           onQrReadyRef.current?.(data.image_url);
@@ -129,27 +173,39 @@ export function UpiQrCard({
     };
   }, [amount, reference, customerName, retryTick]);
 
-  // 2. Poll Razorpay QR payment status every 2 seconds for instant auto-verification
+  const checkQrStatusNow = async (qrIdToCheck: string) => {
+    if (paidFiredRef.current) return;
+    try {
+      const res = await fetch(
+        `/api/razorpay/qr-status?qr_id=${encodeURIComponent(qrIdToCheck)}&_t=${Date.now()}`,
+        { cache: "no-store" }
+      );
+      const data = (await res.json()) as { paid?: boolean };
+      if (data.paid && !paidFiredRef.current) {
+        paidFiredRef.current = true;
+        setRzpPaid(true);
+        try {
+          window.sessionStorage.removeItem(
+            `rzp_qr_${reference}_${Math.round(amount * 100)}`
+          );
+        } catch {
+          // ignore
+        }
+        onRazorpayPaidRef.current?.();
+      }
+    } catch {
+      // keep polling
+    }
+  };
+
+  // 2. Poll Razorpay QR payment status every 1.5 seconds (and immediately on mount) for instant auto-verification
   useEffect(() => {
     if (!rzpQrId || rzpPaid) return;
     let active = true;
-    const poll = window.setInterval(async () => {
-      if (!active || paidFiredRef.current) return;
-      try {
-        const res = await fetch(
-          `/api/razorpay/qr-status?qr_id=${encodeURIComponent(rzpQrId)}`,
-          { cache: "no-store" }
-        );
-        const data = (await res.json()) as { paid?: boolean };
-        if (active && data.paid && !paidFiredRef.current) {
-          paidFiredRef.current = true;
-          setRzpPaid(true);
-          onRazorpayPaidRef.current?.();
-        }
-      } catch {
-        // keep polling
-      }
-    }, 2000);
+    checkQrStatusNow(rzpQrId);
+    const poll = window.setInterval(() => {
+      if (active) checkQrStatusNow(rzpQrId);
+    }, 1500);
 
     return () => {
       active = false;

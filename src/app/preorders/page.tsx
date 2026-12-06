@@ -10,6 +10,7 @@ import {
   XCircle,
   RotateCcw,
   Share2,
+  ArrowLeft,
   ArrowRight,
   ChefHat,
   X,
@@ -32,10 +33,13 @@ import {
   adminCreateBulkPreorder,
   adminListPreorders,
   adminRejectPreorder,
+  completePreorderPickup,
   findPreorders,
   markPreorderT1Sent,
   markPreorderWhatsAppSent,
   sendPreorderVerifiedEmail,
+  unmarkPreorderT1Sent,
+  unmarkPreorderWhatsAppSent,
   updatePreorderStatus,
   type AdminPreorderRecord,
   type PreorderRecord,
@@ -182,21 +186,25 @@ export default function PreordersPage() {
     null
   );
 
-  // Create Bulk / Special Order Modal (phone & laptop!)
+  // Create Special / Bulk Pre-Order 3-Step Wizard
   const [createOpen, setCreateOpen] = useState(false);
+  const [createStep, setCreateStep] = useState<1 | 2 | 3>(1);
   const [cName, setCName] = useState("");
   const [cPhone, setCPhone] = useState("");
   const [cEmail, setCEmail] = useState("");
   const [cAddress, setCAddress] = useState("");
   const [cDate, setCDate] = useState("2026-12-18");
   const [cDiscPct, setCDiscPct] = useState("10");
+  const [cPayType, setCPayType] = useState<"advance" | "full">("advance");
+  const [cPayMethod, setCPayMethod] = useState<"Cash" | "Direct UPI" | "Bank Transfer / Other">("Cash");
   const [cAdvancePaid, setCAdvancePaid] = useState("");
-  const [cPaymentNote, setCPaymentNote] = useState("Direct UPI / Cash (Verified by Admin)");
+  const [cPaymentNote, setCPaymentNote] = useState("");
   const [cNotes, setCNotes] = useState("");
   const [cItems, setCItems] = useState<{ product_id: string; quantity: number }[]>(
     []
   );
   const [saving, setSaving] = useState(false);
+  const [completingSpecialId, setCompletingSpecialId] = useState<string | null>(null);
   const [createErr, setCreateErr] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
@@ -342,6 +350,85 @@ export default function PreordersPage() {
     }
   };
 
+  const handleUnmarkWaSent = async (po: PreorderRecord) => {
+    try {
+      await unmarkPreorderWhatsAppSent(po.id);
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === po.id
+            ? { ...o, whatsapp_confirmed_sent_at: null, reminder_sent_at: null }
+            : o
+        )
+      );
+      setToast({
+        type: "ok",
+        text: `${po.order_no} moved back to "1. Send WhatsApp".`,
+      });
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err instanceof Error ? err.message : "Could not move order back.",
+      });
+    }
+  };
+
+  const handleUnmarkT1Sent = async (po: PreorderRecord) => {
+    try {
+      await unmarkPreorderT1Sent(po.id);
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === po.id ? { ...o, reminder_sent_at: null } : o
+        )
+      );
+      setToast({
+        type: "ok",
+        text: `${po.order_no} moved back to "2. WA Confirmed / T-1".`,
+      });
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err instanceof Error ? err.message : "Could not move order back.",
+      });
+    }
+  };
+
+  const handleReceiveSpecialFullPayment = async (po: PreorderRecord) => {
+    const bal = Number(
+      po.balance_amount ?? Math.max(0, Number(po.total || 0) - Number(po.advance_amount || 0))
+    );
+    const ok = window.confirm(
+      `Confirm FULL PAYMENT received for ${po.order_no} (${po.customer_name})?\n\nTotal: ${formatINR(po.total)} (Advance: ${formatINR(po.advance_amount || 0)}, Balance: ${formatINR(bal)})\n\nThis will deduct stock, create the combined Final Invoice, add full revenue to Brand Analytics & Settlement, and move the order to Completed.`
+    );
+    if (!ok) return;
+    setCompletingSpecialId(po.id);
+    setToast(null);
+    try {
+      const inv = await completePreorderPickup({
+        preorderId: po.id,
+        paymentMode: "Cash",
+        payments: bal > 0 ? [{ mode: "Cash", amount: bal }] : [],
+        upiAccountId: null,
+        paymentRef: `SPECIAL-${po.order_no}`,
+        clientOfflineId: `preorder-${po.id}`,
+      });
+      setToast({
+        type: "ok",
+        text: `${po.order_no} marked Full Payment Received! Final Invoice ${inv.invoice_number} (${formatINR(inv.final_total)}) added to revenue & stock deducted.`,
+      });
+      await loadAll();
+    } catch (err) {
+      setToast({
+        type: "err",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Could not complete full payment for this special order.",
+      });
+    } finally {
+      setCompletingSpecialId(null);
+    }
+  };
+
   const filteredOrders = useMemo(() => {
     const q = search.trim().toLowerCase();
     return orders.filter((o) => {
@@ -435,6 +522,7 @@ export default function PreordersPage() {
     let totalAdvance = 0;
     let totalBalance = 0;
     let totalCost = 0;
+    let estRazorpayFee = 0;
 
     type SkuRow = {
       key: string;
@@ -458,13 +546,31 @@ export default function PreordersPage() {
       else openOrders++;
       if (o.is_bulk_order || o.delivery_address) bulkOrders++;
 
+      const orderTotal = Number(o.total || 0);
+      const orderAdv = Number(o.advance_amount || 0);
+      const orderBal = Number(
+        o.balance_amount ?? Math.max(0, orderTotal - orderAdv)
+      );
+
       totalMrp += Number(o.subtotal || 0);
       totalDiscount += Number(o.discount_amount || 0);
-      totalRevenue += Number(o.total || 0);
-      totalAdvance += Number(o.advance_amount || 0);
-      totalBalance += Number(
-        o.balance_amount ?? Math.max(0, Number(o.total || 0) - Number(o.advance_amount || 0))
-      );
+      totalRevenue += orderTotal;
+      totalAdvance += orderAdv;
+      totalBalance += orderBal;
+
+      // Exact Razorpay fee logic:
+      // - Special / Bulk non-Razorpay orders -> ₹0 fee
+      // - First 11 pre-orders (JR-0001..JR-0011): 20% advance was personal UPI (₹0 fee); 2.36% only on 80% balance
+      // - JR-0012+ (Razorpay orders): 2.36% on full 100% order total
+      const seqMatch = o.order_no.match(/JR-0*(\d+)/i);
+      const orderSeq = seqMatch ? parseInt(seqMatch[1], 10) : 9999;
+      if (o.is_bulk_order || o.delivery_address) {
+        estRazorpayFee += 0;
+      } else if (orderSeq <= 11) {
+        estRazorpayFee += orderBal * 0.0236;
+      } else {
+        estRazorpayFee += orderTotal * 0.0236;
+      }
 
       for (const it of o.items) {
         const qty = Number(it.quantity || 0);
@@ -560,7 +666,6 @@ export default function PreordersPage() {
       .sort((a, b) => b.totalQty - a.totalQty);
 
     const grossProfit = totalRevenue - totalCost;
-    const estRazorpayFee = totalRevenue * 0.0236;
     const netProfitAfterFee = grossProfit - estRazorpayFee;
     const netMarginPct =
       totalRevenue > 0 ? (netProfitAfterFee / totalRevenue) * 100 : 0;
@@ -685,10 +790,18 @@ export default function PreordersPage() {
     0,
     Math.round(bulkDraftSubtotal * (1 - bulkDraftDiscPct / 100) * 100) / 100
   );
-  const bulkDraftAdvance = Math.min(
-    bulkDraftTotal,
-    Math.max(0, parseFloat(cAdvancePaid || "0") || 0)
-  );
+  const bulkDraftAdvance =
+    cPayType === "full"
+      ? bulkDraftTotal
+      : Math.min(
+          bulkDraftTotal,
+          Math.max(
+            0,
+            cAdvancePaid.trim() === ""
+              ? Math.ceil(bulkDraftTotal * 0.2)
+              : parseFloat(cAdvancePaid) || 0
+          )
+        );
   const bulkDraftBalance = Math.max(
     0,
     Math.round((bulkDraftTotal - bulkDraftAdvance) * 100) / 100
@@ -701,33 +814,49 @@ export default function PreordersPage() {
       setCreateErr("Add at least one product.");
       return;
     }
+    const cleanPhone = cPhone.replace(/\D/g, "").slice(-10);
+    if (cleanPhone.length !== 10) {
+      setCreateErr("Please enter a valid 10-digit phone number.");
+      return;
+    }
     setSaving(true);
     try {
+      const combinedPaymentNote = [
+        `${cPayType === "full" ? "Full Payment" : "Advance"} via ${cPayMethod}`,
+        cPaymentNote.trim(),
+      ]
+        .filter(Boolean)
+        .join(" · ");
       const res = await adminCreateBulkPreorder({
         items: cItems,
         customer_name: cName,
-        customer_phone: cPhone,
+        customer_phone: cleanPhone,
         customer_email: cEmail || undefined,
         delivery_address: cAddress || undefined,
         pickup_date: cDate,
         discount_percent: bulkDraftDiscPct,
         advance_paid: bulkDraftAdvance,
-        payment_note: cPaymentNote || "Direct Payment (Verified by Admin)",
+        payment_note: combinedPaymentNote,
         notes: cNotes || undefined,
         is_bulk: true,
       });
       setCreateOpen(false);
+      setCreateStep(1);
       setCName("");
       setCPhone("");
       setCEmail("");
       setCAddress("");
       setCDiscPct("10");
+      setCPayType("advance");
+      setCPayMethod("Cash");
       setCAdvancePaid("");
+      setCPaymentNote("");
       setCNotes("");
       setCItems([]);
+      setTab("bulk");
       setToast({
         type: "ok",
-        text: `Created verified order ${res.order_no} (PIN ${res.pickup_code}) · Advance ${formatINR(res.advance_amount)} · Balance ${formatINR(res.balance_amount)}`,
+        text: `Created Special Pre-Order ${res.order_no} (PIN ${res.pickup_code}) in Special Pre-Orders tab! Tap "Received Full Payment" when paid in full to add to revenue.`,
       });
       await loadAll();
     } catch (err) {
@@ -759,6 +888,11 @@ export default function PreordersPage() {
                 type="button"
                 onClick={() => {
                   setCreateErr(null);
+                  setCreateStep(1);
+                  setCPayType("advance");
+                  setCPayMethod("Cash");
+                  setCDiscPct("10");
+                  setCAdvancePaid("");
                   setCItems(
                     marcelinosProducts[0]
                       ? [{ product_id: marcelinosProducts[0].id, quantity: 1 }]
@@ -769,7 +903,7 @@ export default function PreordersPage() {
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-cranberry hover:bg-cranberry-hover text-white font-bold text-xs sm:text-sm shadow-sm cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                <span>Add Bulk / Special Order</span>
+                <span>Add Special / Bulk Pre-Order</span>
               </button>
             )}
           </div>
@@ -849,7 +983,7 @@ export default function PreordersPage() {
                   { id: "wa_pending", label: "1. Send WhatsApp", count: waCounts.pending },
                   { id: "wa_confirmed", label: "2. WA Confirmed / T-1", count: waCounts.confirmed },
                   { id: "t1_sent", label: "3. Final Pickup (T-1 Sent)", count: waCounts.t1Sent },
-                  { id: "bulk", label: "Bulk / Delivery", count: waCounts.bulk },
+                  { id: "bulk", label: "Special Pre-Orders", count: waCounts.bulk },
                   { id: "closed", label: "Completed / Cancelled", count: null },
                 ] as const)
               : ([
@@ -1331,6 +1465,23 @@ export default function PreordersPage() {
                           </>
                         )}
                         {["booked", "ready"].includes(po.status) &&
+                          (po.is_bulk_order || po.delivery_address) &&
+                          isAdmin && (
+                            <button
+                              type="button"
+                              disabled={completingSpecialId === po.id}
+                              onClick={() => handleReceiveSpecialFullPayment(po)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-pine hover:bg-pine/90 text-white font-extrabold text-xs shadow-xs cursor-pointer disabled:opacity-50"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>
+                                {completingSpecialId === po.id
+                                  ? "Completing…"
+                                  : "Received Full Payment"}
+                              </span>
+                            </button>
+                          )}
+                        {["booked", "ready"].includes(po.status) &&
                           po.whatsapp_confirmed_sent_at &&
                           !po.reminder_sent_at && (
                             <>
@@ -1361,27 +1512,45 @@ export default function PreordersPage() {
                                 <CheckCircle2 className="w-3.5 h-3.5" />
                                 <span>Done ✓</span>
                               </button>
+                              <button
+                                type="button"
+                                onClick={() => handleUnmarkWaSent(po)}
+                                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-parchment border border-border-warm text-espresso/80 hover:text-mahogany font-bold text-xs cursor-pointer"
+                              >
+                                <ArrowLeft className="w-3.5 h-3.5" />
+                                <span>Send Back to Send WhatsApp</span>
+                              </button>
                             </>
                           )}
                         {["booked", "ready"].includes(po.status) && po.reminder_sent_at && (
-                          <a
-                            href={buildT1ReminderWhatsAppUrl({
-                              phone: po.customer_phone,
-                              customerName: po.customer_name,
-                              orderNo: po.order_no,
-                              pickupPin: po.pickup_code,
-                              itemsSummary: po.items
-                                .map((it) => `${it.product_name} × ${it.quantity}`)
-                                .join(", "),
-                              balanceDue: Number(po.balance_amount ?? po.total),
-                            })}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-pine/12 text-pine font-bold text-xs"
-                          >
-                            <Share2 className="w-3.5 h-3.5" />
-                            <span>Resend T-1 WhatsApp</span>
-                          </a>
+                          <>
+                            <a
+                              href={buildT1ReminderWhatsAppUrl({
+                                phone: po.customer_phone,
+                                customerName: po.customer_name,
+                                orderNo: po.order_no,
+                                pickupPin: po.pickup_code,
+                                itemsSummary: po.items
+                                  .map((it) => `${it.product_name} × ${it.quantity}`)
+                                  .join(", "),
+                                balanceDue: Number(po.balance_amount ?? po.total),
+                              })}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-pine/12 text-pine font-bold text-xs"
+                            >
+                              <Share2 className="w-3.5 h-3.5" />
+                              <span>Resend T-1 WhatsApp</span>
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => handleUnmarkT1Sent(po)}
+                              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-parchment border border-border-warm text-espresso/80 hover:text-mahogany font-bold text-xs cursor-pointer"
+                            >
+                              <ArrowLeft className="w-3.5 h-3.5" />
+                              <span>Send Back to WA Confirmed</span>
+                            </button>
+                          </>
                         )}
                         {["booked", "ready"].includes(po.status) && (
                           <button
@@ -1423,10 +1592,15 @@ export default function PreordersPage() {
             <div className="px-5 py-4 bg-mahogany text-parchment flex items-center justify-between">
               <div>
                 <h2 className="font-serif text-lg font-bold">
-                  Write Pre-Order (Pay at Pickup)
+                  Add Special / Bulk Pre-Order
                 </h2>
                 <p className="text-xs text-gold">
-                  Marcelino&apos;s items · Auto 5% pre-order discount
+                  Step {createStep} of 3 ·{" "}
+                  {createStep === 1
+                    ? "Select Products"
+                    : createStep === 2
+                      ? "Customer & Delivery Details"
+                      : "Discount & Non-Razorpay Payment"}
                 </p>
               </div>
               <button
@@ -1438,6 +1612,32 @@ export default function PreordersPage() {
               </button>
             </div>
 
+            {/* 3-Step Progress Bar */}
+            <div className="grid grid-cols-3 gap-1 px-5 pt-3 bg-parchment">
+              {(
+                [
+                  { n: 1, label: "1. Products" },
+                  { n: 2, label: "2. Details" },
+                  { n: 3, label: "3. Payment" },
+                ] as const
+              ).map((s) => (
+                <button
+                  key={s.n}
+                  type="button"
+                  onClick={() => setCreateStep(s.n)}
+                  className={`py-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer ${
+                    createStep === s.n
+                      ? "bg-mahogany text-parchment"
+                      : createStep > s.n
+                        ? "bg-pine/15 text-pine"
+                        : "bg-white border border-border-warm text-espresso/60"
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+
             <div className="p-5 space-y-3.5 overflow-y-auto flex-1">
               {createErr && (
                 <div className="p-3 rounded-xl bg-cranberry/10 border border-cranberry/30 text-cranberry text-xs font-semibold">
@@ -1445,215 +1645,353 @@ export default function PreordersPage() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <input
-                  type="text"
-                  required
-                  value={cName}
-                  onChange={(e) => setCName(e.target.value)}
-                  placeholder="Customer name *"
-                  className="px-3.5 py-2.5 rounded-xl bg-white border border-border-warm text-sm"
-                />
-                <input
-                  type="tel"
-                  required
-                  maxLength={10}
-                  value={cPhone}
-                  onChange={(e) => setCPhone(e.target.value)}
-                  placeholder="10-digit phone *"
-                  className="px-3.5 py-2.5 rounded-xl bg-white border border-border-warm text-sm"
-                />
-              </div>
-
-              <input
-                type="email"
-                value={cEmail}
-                onChange={(e) => setCEmail(e.target.value)}
-                placeholder="Customer email (optional)"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-border-warm text-sm"
-              />
-
-              <textarea
-                rows={2}
-                value={cAddress}
-                onChange={(e) => setCAddress(e.target.value)}
-                placeholder="Delivery address (for bulk / home delivery orders — saved for future communication)"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-border-warm text-sm"
-              />
-
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block text-[11px] font-bold text-mahogany mb-0.5">
-                    Date
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={cDate}
-                    onChange={(e) => setCDate(e.target.value)}
-                    className="w-full px-2.5 py-2 rounded-xl bg-white border border-border-warm text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-mahogany mb-0.5">
-                    Discount (%)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="any"
-                    value={cDiscPct}
-                    onChange={(e) => setCDiscPct(e.target.value)}
-                    className="w-full px-2.5 py-2 rounded-xl bg-white border border-border-warm text-xs font-mono font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-pine mb-0.5">
-                    Advance Paid (₹)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    value={cAdvancePaid}
-                    onChange={(e) => setCAdvancePaid(e.target.value)}
-                    placeholder="0"
-                    className="w-full px-2.5 py-2 rounded-xl bg-white border border-border-warm text-xs font-mono font-bold"
-                  />
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-pine/10 border border-pine/25 text-xs flex flex-wrap items-center justify-between gap-2 font-bold">
-                <span className="text-mahogany">
-                  Total: {formatINR(bulkDraftTotal)}
-                </span>
-                <span className="text-pine">
-                  Advance: {formatINR(bulkDraftAdvance)}
-                </span>
-                <span className="text-cranberry">
-                  Balance: {formatINR(bulkDraftBalance)}
-                </span>
-              </div>
-
-              {/* Items */}
-              <div className="p-3 rounded-xl bg-white border border-border-warm space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-mahogany">
-                    Marcelino&apos;s Items *
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (marcelinosProducts[0]) {
-                        setCItems((prev) => [
-                          ...prev,
-                          { product_id: marcelinosProducts[0].id, quantity: 1 },
-                        ]);
-                      }
-                    }}
-                    className="text-xs font-bold text-cranberry cursor-pointer"
-                  >
-                    + Add item
-                  </button>
-                </div>
-
-                {marcelinosProducts.length === 0 ? (
-                  <p className="text-xs text-cranberry">
-                    No active Marcelino&apos;s products found. Mark a product as
-                    Marcelino&apos;s in Products first.
-                  </p>
-                ) : (
-                  cItems.map((row, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
-                      <select
-                        value={row.product_id}
-                        onChange={(e) =>
-                          setCItems((prev) =>
-                            prev.map((r, i) =>
-                              i === idx
-                                ? { ...r, product_id: e.target.value }
-                                : r
-                            )
-                          )
-                        }
-                        className="min-w-0 flex-1 h-11 px-2.5 rounded-lg bg-parchment border border-border-warm text-sm"
-                      >
-                        {marcelinosProducts.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name}
-                            {p.weight_size ? ` (${p.weight_size})` : ""} —{" "}
-                            {formatINR(p.selling_price)}
-                          </option>
-                        ))}
-                      </select>
-                      <input
-                        type="number"
-                        min={1}
-                        max={20}
-                        value={row.quantity}
-                        onChange={(e) =>
-                          setCItems((prev) =>
-                            prev.map((r, i) =>
-                              i === idx
-                                ? {
-                                    ...r,
-                                    quantity: Math.max(
-                                      1,
-                                      parseInt(e.target.value || "1", 10)
-                                    ),
-                                  }
-                                : r
-                            )
-                          )
-                        }
-                        className="w-16 px-2 py-2 rounded-lg bg-parchment border border-border-warm text-xs text-center font-bold"
-                      />
+              {/* STEP 1: SELECT PRODUCTS */}
+              {createStep === 1 && (
+                <div className="space-y-3">
+                  <div className="p-3 rounded-xl bg-white border border-border-warm space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-mahogany">
+                        Marcelino&apos;s Cakes &amp; Products *
+                      </span>
                       <button
                         type="button"
-                        onClick={() =>
-                          setCItems((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                        className="text-cranberry p-1 cursor-pointer"
+                        onClick={() => {
+                          if (marcelinosProducts[0]) {
+                            setCItems((prev) => [
+                              ...prev,
+                              { product_id: marcelinosProducts[0].id, quantity: 1 },
+                            ]);
+                          }
+                        }}
+                        className="text-xs font-bold text-cranberry cursor-pointer"
                       >
-                        <X className="w-4 h-4" />
+                        + Add item
                       </button>
                     </div>
-                  ))
-                )}
-              </div>
 
-              <input
-                type="text"
-                value={cPaymentNote}
-                onChange={(e) => setCPaymentNote(e.target.value)}
-                placeholder="Direct payment note (e.g. Direct UPI / Cash received)"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-border-warm text-sm"
-              />
-              <input
-                type="text"
-                value={cNotes}
-                onChange={(e) => setCNotes(e.target.value)}
-                placeholder="Notes (optional)"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-border-warm text-sm"
-              />
+                    {marcelinosProducts.length === 0 ? (
+                      <p className="text-xs text-cranberry">
+                        No active Marcelino&apos;s products found.
+                      </p>
+                    ) : (
+                      cItems.map((row, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <select
+                            value={row.product_id}
+                            onChange={(e) =>
+                              setCItems((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx
+                                    ? { ...r, product_id: e.target.value }
+                                    : r
+                                )
+                              )
+                            }
+                            className="min-w-0 flex-1 h-11 px-2.5 rounded-lg bg-parchment border border-border-warm text-sm"
+                          >
+                            {marcelinosProducts.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.name}
+                                {p.weight_size ? ` (${p.weight_size})` : ""} —{" "}
+                                {formatINR(p.selling_price)}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="number"
+                            min={1}
+                            max={50}
+                            value={row.quantity}
+                            onChange={(e) =>
+                              setCItems((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx
+                                    ? {
+                                        ...r,
+                                        quantity: Math.max(
+                                          1,
+                                          parseInt(e.target.value || "1", 10)
+                                        ),
+                                      }
+                                    : r
+                                )
+                              )
+                            }
+                            className="w-16 px-2 py-2 rounded-lg bg-parchment border border-border-warm text-xs text-center font-bold"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCItems((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="text-cranberry p-1 cursor-pointer"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-pine/10 border border-pine/25 text-xs flex items-center justify-between font-bold text-mahogany">
+                    <span>MRP Subtotal ({cItems.reduce((s, r) => s + r.quantity, 0)} pcs)</span>
+                    <span className="font-mono text-base">{formatINR(bulkDraftSubtotal)}</span>
+                  </div>
+                </div>
+              )}
+
+              {/* STEP 2: CUSTOMER & DELIVERY DETAILS */}
+              {createStep === 2 && (
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-bold text-mahogany mb-1">
+                      Customer Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={cName}
+                      onChange={(e) => setCName(e.target.value)}
+                      placeholder="Full name"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-border-warm text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-mahogany mb-1">
+                      Mobile Number (10 digits) *
+                    </label>
+                    <div className="flex items-stretch rounded-xl overflow-hidden bg-white border border-border-warm">
+                      <span className="px-3 flex items-center bg-parchment-deep border-r border-border-warm font-mono font-bold text-xs text-mahogany">
+                        +91
+                      </span>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        required
+                        value={cPhone}
+                        onChange={(e) => {
+                          let d = e.target.value.replace(/\D/g, "");
+                          if (d.length > 10 && d.startsWith("91")) d = d.slice(2);
+                          setCPhone(d.slice(0, 10));
+                        }}
+                        placeholder="10-digit mobile number"
+                        className="w-full px-3 py-2.5 text-sm font-mono focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-mahogany mb-1">
+                      Email (optional)
+                    </label>
+                    <input
+                      type="email"
+                      value={cEmail}
+                      onChange={(e) => setCEmail(e.target.value)}
+                      placeholder="customer@example.com (optional)"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-border-warm text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-mahogany mb-1">
+                      Delivery Address / Pickup Location
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={cAddress}
+                      onChange={(e) => setCAddress(e.target.value)}
+                      placeholder="Delivery address or special pickup note"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-border-warm text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-mahogany mb-1">
+                      Pickup / Delivery Date
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={cDate}
+                      onChange={(e) => setCDate(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-border-warm text-sm"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* STEP 3: DISCOUNT & PAYMENT (NON-RAZORPAY) */}
+              {createStep === 3 && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-xs font-bold text-mahogany mb-1">
+                        Discount (%) — default 10%
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="any"
+                        value={cDiscPct}
+                        onChange={(e) => setCDiscPct(e.target.value)}
+                        className="w-full px-3 py-2.5 rounded-xl bg-white border border-border-warm text-sm font-mono font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-mahogany mb-1">
+                        Payment Status
+                      </label>
+                      <div className="grid grid-cols-2 gap-1 bg-white p-1 rounded-xl border border-border-warm">
+                        <button
+                          type="button"
+                          onClick={() => setCPayType("advance")}
+                          className={`py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                            cPayType === "advance"
+                              ? "bg-mahogany text-parchment"
+                              : "text-espresso/75"
+                          }`}
+                        >
+                          Advance
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCPayType("full")}
+                          className={`py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                            cPayType === "full"
+                              ? "bg-pine text-white"
+                              : "text-espresso/75"
+                          }`}
+                        >
+                          Full (100%)
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {cPayType === "advance" && (
+                    <div>
+                      <label className="block text-xs font-bold text-pine mb-1">
+                        Advance Amount Received (₹) — auto-defaults to 20% ({formatINR(Math.ceil(bulkDraftTotal * 0.2))})
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={cAdvancePaid}
+                        onChange={(e) => setCAdvancePaid(e.target.value)}
+                        placeholder={String(Math.ceil(bulkDraftTotal * 0.2))}
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-border-warm text-sm font-mono font-bold"
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-bold text-mahogany mb-1">
+                      Payment Method (Non-Razorpay)
+                    </label>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(["Cash", "Direct UPI", "Bank Transfer / Other"] as const).map(
+                        (m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => setCPayMethod(m)}
+                            className={`py-2 px-2 rounded-xl border text-[11px] font-bold cursor-pointer ${
+                              cPayMethod === m
+                                ? "bg-mahogany text-parchment border-mahogany"
+                                : "bg-white text-espresso border-border-warm"
+                            }`}
+                          >
+                            {m}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-pine/10 border border-pine/25 text-xs flex flex-wrap items-center justify-between gap-2 font-bold">
+                    <span className="text-mahogany">
+                      Total: {formatINR(bulkDraftTotal)}
+                    </span>
+                    <span className="text-pine">
+                      Paid Now: {formatINR(bulkDraftAdvance)}
+                    </span>
+                    <span className="text-cranberry">
+                      Balance: {formatINR(bulkDraftBalance)}
+                    </span>
+                  </div>
+
+                  <input
+                    type="text"
+                    value={cPaymentNote}
+                    onChange={(e) => setCPaymentNote(e.target.value)}
+                    placeholder="Payment note (how / where received, e.g. GPay to Sheetal)"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-border-warm text-sm"
+                  />
+                  <input
+                    type="text"
+                    value={cNotes}
+                    onChange={(e) => setCNotes(e.target.value)}
+                    placeholder="Order notes (optional)"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-border-warm text-sm"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="p-4 bg-white border-t border-border-warm flex gap-2.5">
-              <button
-                type="button"
-                onClick={() => setCreateOpen(false)}
-                className="flex-1 py-3 rounded-xl border border-border-warm font-bold text-sm cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="flex-1 py-3 rounded-xl bg-cranberry text-white font-bold text-sm cursor-pointer disabled:opacity-50"
-              >
-                {saving ? "Creating…" : "Create Pre-Order"}
-              </button>
+              {createStep === 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setCreateOpen(false)}
+                  className="flex-1 py-3 rounded-xl border border-border-warm font-bold text-sm cursor-pointer"
+                >
+                  Cancel
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setCreateStep((s) => (s === 3 ? 2 : 1))}
+                  className="flex-1 py-3 rounded-xl border border-border-warm font-bold text-sm cursor-pointer"
+                >
+                  ← Back
+                </button>
+              )}
+
+              {createStep < 3 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreateErr(null);
+                    if (createStep === 1 && cItems.length === 0) {
+                      setCreateErr("Please add at least one product first.");
+                      return;
+                    }
+                    if (createStep === 2) {
+                      if (!cName.trim()) {
+                        setCreateErr("Please enter customer name.");
+                        return;
+                      }
+                      if (cPhone.replace(/\D/g, "").slice(-10).length !== 10) {
+                        setCreateErr("Please enter a valid 10-digit phone number.");
+                        return;
+                      }
+                    }
+                    setCreateStep((s) => (s === 1 ? 2 : 3));
+                  }}
+                  className="flex-1 py-3 rounded-xl bg-mahogany text-parchment font-bold text-sm cursor-pointer"
+                >
+                  Next →
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="flex-1 py-3 rounded-xl bg-cranberry text-white font-bold text-sm cursor-pointer disabled:opacity-50"
+                >
+                  {saving ? "Saving…" : "Save to Special Pre-Orders"}
+                </button>
+              )}
             </div>
           </form>
         </div>

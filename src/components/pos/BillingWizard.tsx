@@ -1033,22 +1033,13 @@ export function BillingWizard({
     if (submitting) return;
     setStepError(null);
 
-    if (order.paymentMode === "UPI" && totals.finalTotal > 0 && !hasValidUpi) {
-      setStepError("No valid active UPI account configured in Settings.");
-      return;
-    }
-
     if (order.paymentMode === "Split") {
-      if (!hasValidUpi) {
-        setStepError("No valid active UPI account configured for Split UPI.");
-        return;
-      }
       if (!splitValid) {
         setStepError("UPI and Cash parts must each be at least ₹1 and sum to the total.");
         return;
       }
-      if (!splitUpiTicked || !splitCashTicked) {
-        setStepError("Please confirm both UPI and Cash amounts were received.");
+      if (!splitUpiTicked) {
+        setStepError("Please complete the UPI payment first.");
         return;
       }
     }
