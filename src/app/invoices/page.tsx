@@ -24,6 +24,7 @@ import {
   voidOrRefundInvoice,
   type EmailQueueRecord,
 } from "@/lib/repositories/invoices";
+import { findPreorders, type PreorderRecord } from "@/lib/repositories/preorders";
 import {
   approveWithPin,
   DEFAULT_SETTINGS,
@@ -40,10 +41,12 @@ import type { Invoice, StallSettings } from "@/types/database";
 export default function InvoicesPage() {
   const { user, isAdmin } = useAuth();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [advancePreorders, setAdvancePreorders] = useState<PreorderRecord[]>([]);
   const [emailQueue, setEmailQueue] = useState<EmailQueueRecord[]>([]);
   const [settings, setSettings] = useState<StallSettings>(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
 
+  const [invoiceTab, setInvoiceTab] = useState<"final" | "advance">("final");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "paid" | "voided">(
     "all"
@@ -64,14 +67,18 @@ export default function InvoicesPage() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [inv, eq, setts] = await Promise.all([
+      const [inv, eq, setts, pos] = await Promise.all([
         listInvoices(),
         listEmailQueue(),
         getSettings(),
+        findPreorders("").catch(() => [] as PreorderRecord[]),
       ]);
       setInvoices(inv);
       setEmailQueue(eq);
       setSettings(setts);
+      setAdvancePreorders(
+        pos.filter((p) => p.status === "booked" || p.status === "ready")
+      );
     } finally {
       setLoading(false);
     }
@@ -106,6 +113,19 @@ export default function InvoicesPage() {
       );
     });
   }, [invoices, search, statusFilter]);
+
+  const filteredAdvances = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return advancePreorders;
+    return advancePreorders.filter(
+      (p) =>
+        p.order_no.toLowerCase().includes(q) ||
+        p.pickup_code.toLowerCase().includes(q) ||
+        p.customer_name.toLowerCase().includes(q) ||
+        p.customer_phone.toLowerCase().includes(q) ||
+        (p.customer_email || "").toLowerCase().includes(q)
+    );
+  }, [advancePreorders, search]);
 
   const handleResendEmail = async (invoice: Invoice) => {
     setResendingId(invoice.id);
@@ -205,6 +225,50 @@ export default function InvoicesPage() {
           </div>
         )}
 
+        {/* Tabs: Final Invoices vs Pre-Order Advance Invoices (Visible to Admin & Team Members) */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => setInvoiceTab("final")}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer ${
+              invoiceTab === "final"
+                ? "bg-mahogany text-parchment shadow-xs"
+                : "bg-white border border-border-warm text-espresso/80 hover:bg-parchment-deep"
+            }`}
+          >
+            <span>Final Invoices</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                invoiceTab === "final"
+                  ? "bg-gold text-mahogany"
+                  : "bg-mahogany/10 text-mahogany"
+              }`}
+            >
+              {invoices.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setInvoiceTab("advance")}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer ${
+              invoiceTab === "advance"
+                ? "bg-mahogany text-parchment shadow-xs"
+                : "bg-white border border-border-warm text-espresso/80 hover:bg-parchment-deep"
+            }`}
+          >
+            <span>Pre-Order Advance Invoices</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                invoiceTab === "advance"
+                  ? "bg-gold text-mahogany"
+                  : "bg-mahogany/10 text-mahogany"
+              }`}
+            >
+              {advancePreorders.length}
+            </span>
+          </button>
+        </div>
+
         {/* Search & Filter */}
         <div className="flex flex-col sm:flex-row gap-2.5">
           <div className="relative flex-1">
@@ -213,32 +277,38 @@ export default function InvoicesPage() {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search invoice #, customer name, phone, email…"
+              placeholder={
+                invoiceTab === "advance"
+                  ? "Search Order ID, PIN, customer name, phone…"
+                  : "Search invoice #, customer name, phone, email…"
+              }
               className="w-full pl-10 pr-4 py-3 rounded-xl bg-white border border-border-warm text-base"
             />
           </div>
-          <div className="inline-flex rounded-xl border border-border-warm bg-white overflow-hidden shrink-0">
-            {(
-              [
-                { id: "all", label: "All" },
-                { id: "paid", label: "Paid" },
-                { id: "voided", label: "Void / Refund" },
-              ] as const
-            ).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setStatusFilter(f.id)}
-                className={`px-4 py-2.5 text-xs font-bold cursor-pointer ${
-                  statusFilter === f.id
-                    ? "bg-mahogany text-parchment"
-                    : "text-espresso hover:bg-parchment"
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+          {invoiceTab === "final" && (
+            <div className="inline-flex rounded-xl border border-border-warm bg-white overflow-hidden shrink-0">
+              {(
+                [
+                  { id: "all", label: "All" },
+                  { id: "paid", label: "Paid" },
+                  { id: "voided", label: "Void / Refund" },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setStatusFilter(f.id)}
+                  className={`px-4 py-2.5 text-xs font-bold cursor-pointer ${
+                    statusFilter === f.id
+                      ? "bg-mahogany text-parchment"
+                      : "text-espresso hover:bg-parchment"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Invoice List */}
@@ -246,6 +316,96 @@ export default function InvoicesPage() {
           <div className="py-12 text-center text-sm text-espresso/60">
             Loading invoices…
           </div>
+        ) : invoiceTab === "advance" ? (
+          filteredAdvances.length === 0 ? (
+            <div className="py-14 text-center bg-white rounded-2xl border border-border-warm space-y-2">
+              <Receipt className="w-10 h-10 text-mahogany/30 mx-auto" />
+              <h3 className="font-serif text-xl font-bold text-mahogany">
+                No open pre-order advance invoices
+              </h3>
+              <p className="text-sm text-espresso/65">
+                Once a pre-order is picked up and paid in full, its advance and
+                balance combine automatically into Final Invoices.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3.5">
+              {filteredAdvances.map((po) => {
+                const adv = Number(po.advance_amount || 0);
+                const bal = Number(
+                  po.balance_amount ?? Math.max(0, Number(po.total || 0) - adv)
+                );
+                return (
+                  <div
+                    key={po.id}
+                    className="bg-white rounded-2xl border border-border-warm p-4 space-y-3 shadow-xs"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono font-extrabold text-base text-mahogany">
+                            {po.order_no}
+                          </span>
+                          <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-parchment border border-border-warm text-espresso">
+                            PIN {po.pickup_code}
+                          </span>
+                          <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-pine/15 text-pine">
+                            20% Advance Paid
+                          </span>
+                        </div>
+                        <div className="text-sm font-bold text-espresso mt-1">
+                          {po.customer_name} ·{" "}
+                          <span className="font-mono text-xs text-espresso/75">
+                            {po.customer_phone}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-espresso/60 mt-0.5">
+                          Placed{" "}
+                          {new Date(po.created_at).toLocaleString("en-IN", {
+                            day: "2-digit",
+                            month: "short",
+                            hour: "numeric",
+                            minute: "2-digit",
+                            hour12: true,
+                          })}{" "}
+                          · Pickup {po.pickup_date}
+                        </div>
+                      </div>
+                      <div className="text-right font-mono">
+                        <div className="text-[11px] text-espresso/60 font-sans">
+                          Advance Paid
+                        </div>
+                        <div className="text-lg font-extrabold text-pine">
+                          {formatINR(adv)}
+                        </div>
+                        <div className="text-xs font-bold text-cranberry">
+                          Balance Due: {formatINR(bal)}
+                        </div>
+                        <div className="text-[11px] text-espresso/65">
+                          Full Total: {formatINR(po.total)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="text-xs bg-parchment/70 rounded-xl px-3 py-2 space-y-1">
+                      {po.items.map((it) => (
+                        <div key={it.id} className="flex justify-between">
+                          <span>
+                            {it.product_name}
+                            {it.weight_size ? ` (${it.weight_size})` : ""} ×{" "}
+                            {it.quantity}
+                          </span>
+                          <span className="font-bold">
+                            {formatINR(it.line_total)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )
         ) : filtered.length === 0 ? (
           <div className="py-14 text-center bg-white rounded-2xl border border-border-warm space-y-2">
             <Receipt className="w-10 h-10 text-mahogany/30 mx-auto" />

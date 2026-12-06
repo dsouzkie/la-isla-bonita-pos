@@ -60,6 +60,8 @@ export interface Product {
   selling_price: number;
   cost_price: number | null;
   stock_qty: number;
+  reserved_pickup_stock?: number;
+  is_fast_pickup?: boolean;
   low_stock_threshold: number;
   image_url: string | null;
   shelf_life_days: number | null;

@@ -43,6 +43,7 @@ import { PickupTab } from "@/components/pos/PickupTab";
 import { ProductFormModal } from "@/components/products/ProductFormModal";
 import { useAuth } from "@/lib/auth/auth-context";
 import {
+  adminToggleFastPickup,
   createProduct,
   listProducts,
   resolveProductBrand,
@@ -175,10 +176,12 @@ export function BillingWizard({
 }) {
   const { user, isAdmin } = useAuth();
 
-  // Top POS mode switch: Scan | Pickup
-  const [posMode, setPosMode] = useState<"scan" | "pickup">(
+  // Top POS mode switch: Scan | Fast Orders | Pickup
+  const [posMode, setPosMode] = useState<"scan" | "fast" | "pickup">(
     initialPickupQuery ? "pickup" : "scan"
   );
+  const [manageFastOpen, setManageFastOpen] = useState(false);
+  const [fastBusyId, setFastBusyId] = useState<string | null>(null);
 
   // Live catalog, settings, UPI, coupons
   const [products, setProducts] = useState<Product[]>([]);
@@ -690,6 +693,57 @@ export function BillingWizard({
     }
   };
 
+  const fastPickupProducts = useMemo(
+    () => products.filter((p) => p.is_active && Boolean(p.is_fast_pickup)),
+    [products]
+  );
+
+  const handleToggleFastProduct = async (product: Product) => {
+    setFastBusyId(product.id);
+    try {
+      const next = !product.is_fast_pickup;
+      await adminToggleFastPickup(product.id, next);
+      setProducts((prev) =>
+        prev.map((p) =>
+          p.id === product.id ? { ...p, is_fast_pickup: next } : p
+        )
+      );
+    } catch (err) {
+      setBanner({
+        type: "warning",
+        message:
+          err instanceof Error ? err.message : "Could not update Fast Order item.",
+      });
+    } finally {
+      setFastBusyId(null);
+    }
+  };
+
+  const handleFastCheckoutNow = async () => {
+    if (liveCartItems.length === 0) return;
+    setStepError(null);
+    let ref = order.paymentRef;
+    if (!ref) {
+      ref = await reservePaymentRef();
+    }
+    if (!splitUpiInput && totals.finalTotal >= 2) {
+      setSplitUpiInput(String(Math.floor(totals.finalTotal / 2)));
+    }
+    setSplitUpiTicked(false);
+    setSplitCashTicked(false);
+    setOrder((prev) => ({
+      ...prev,
+      isWalkIn: true,
+      name: "",
+      phone: "",
+      email: "",
+      paymentMode: "UPI",
+      paymentRef: ref,
+      step: 4,
+    }));
+    setPosMode("scan");
+  };
+
   // Transition Step 3 -> Step 4 ("Confirm order")
   const handleProceedToStep4 = async () => {
     setStepError(null);
@@ -862,7 +916,9 @@ export function BillingWizard({
         order.paymentMode === "UPI"
           ? totals.finalTotal
           : order.paymentMode === "Split"
-            ? splitUpiAmount
+            ? splitUpiTicked
+              ? 0
+              : splitUpiAmount
             : 0;
       const cashAmt =
         order.paymentMode === "Cash"
@@ -918,6 +974,7 @@ export function BillingWizard({
     totals.finalTotal,
     splitUpiAmount,
     splitCashAmount,
+    splitUpiTicked,
     liveQrImageUrl,
   ]);
 
@@ -1144,7 +1201,7 @@ export function BillingWizard({
           <button
             type="button"
             onClick={() => setPosMode("scan")}
-            className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
+            className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
               posMode === "scan"
                 ? "bg-mahogany text-parchment shadow-xs"
                 : "text-espresso/75 hover:bg-parchment"
@@ -1154,8 +1211,20 @@ export function BillingWizard({
           </button>
           <button
             type="button"
+            onClick={() => setPosMode("fast")}
+            className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors inline-flex items-center gap-1 ${
+              posMode === "fast"
+                ? "bg-cranberry text-white shadow-xs"
+                : "text-cranberry hover:bg-parchment"
+            }`}
+          >
+            <Zap className="w-3.5 h-3.5" />
+            <span>Fast Orders</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setPosMode("pickup")}
-            className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
+            className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
               posMode === "pickup"
                 ? "bg-mahogany text-parchment shadow-xs"
                 : "text-espresso/75 hover:bg-parchment"
@@ -1206,8 +1275,177 @@ export function BillingWizard({
         </div>
       </div>
 
-      {/* Pickup Tab (Phase 11) */}
-      {posMode === "pickup" ? (
+      {/* Fast Orders / Bestsellers Tab (Skips customer details -> Direct QR + Stock Deduct) */}
+      {posMode === "fast" ? (
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl border border-border-warm p-4 flex flex-wrap items-center justify-between gap-2 shadow-xs">
+            <div>
+              <h2 className="font-serif text-lg sm:text-xl font-bold text-mahogany flex items-center gap-2">
+                <Zap className="w-5 h-5 text-cranberry" />
+                <span>Bestsellers &amp; Fast Orders</span>
+              </h2>
+              <p className="text-xs text-espresso/70">
+                Tap items to add → jumps straight to Payment QR (skips name &amp; phone, deducts stock automatically).
+              </p>
+            </div>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setManageFastOpen((v) => !v)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                  manageFastOpen
+                    ? "bg-mahogany text-parchment"
+                    : "bg-parchment border border-border-warm text-mahogany hover:bg-parchment-deep"
+                }`}
+              >
+                {manageFastOpen ? "Done Choosing Items" : "Configure Fast Items (Admin)"}
+              </button>
+            )}
+          </div>
+
+          {isAdmin && manageFastOpen && (
+            <div className="bg-amber-50/70 rounded-2xl border border-amber-300 p-4 space-y-3">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-amber-950">
+                Select which catalog products appear in Fast Orders:
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-72 overflow-y-auto pr-1">
+                {products
+                  .filter((p) => p.is_active)
+                  .map((p) => {
+                    const enabled = Boolean(p.is_fast_pickup);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        disabled={fastBusyId === p.id}
+                        onClick={() => handleToggleFastProduct(p)}
+                        className={`p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 text-xs font-bold cursor-pointer transition-colors ${
+                          enabled
+                            ? "bg-pine text-white border-pine"
+                            : "bg-white text-espresso border-border-warm hover:bg-parchment"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate">{p.name}</div>
+                          <div className={`text-[10px] ${enabled ? "text-white/80" : "text-espresso/60"}`}>
+                            {formatINR(p.selling_price)} · Stock {p.stock_qty}
+                          </div>
+                        </div>
+                        <span className="shrink-0 font-mono">
+                          {enabled ? "✓ ON" : "+ Add"}
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+
+          {fastPickupProducts.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-border-warm p-10 text-center space-y-2">
+              <Zap className="w-9 h-9 text-cranberry/40 mx-auto" />
+              <div className="font-serif text-lg font-bold text-mahogany">
+                No Fast Order items configured yet
+              </div>
+              <p className="text-xs text-espresso/65">
+                {isAdmin
+                  ? 'Tap "Configure Fast Items (Admin)" above to pick brownies, cake slices, or bestsellers.'
+                  : "Ask Admin to select Fast Order items from the catalog."}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {fastPickupProducts.map((p) => {
+                const inCart = order.items.find((i) => i.productId === p.id);
+                const qty = inCart?.quantity ?? 0;
+                const outOfStock = p.stock_qty <= 0;
+                return (
+                  <div
+                    key={p.id}
+                    className={`bg-white rounded-2xl border-2 p-3.5 flex flex-col justify-between gap-3 shadow-xs transition-all ${
+                      qty > 0
+                        ? "border-cranberry ring-2 ring-cranberry/20"
+                        : "border-border-warm"
+                    }`}
+                  >
+                    <div>
+                      <div className="font-bold text-sm text-mahogany leading-snug">
+                        {p.name}
+                      </div>
+                      <div className="flex items-center justify-between mt-1.5">
+                        <span className="font-mono font-extrabold text-base text-cranberry">
+                          {formatINR(p.selling_price)}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            outOfStock
+                              ? "bg-cranberry/15 text-cranberry"
+                              : "bg-pine/10 text-pine"
+                          }`}
+                        >
+                          {outOfStock ? "Out" : `${p.stock_qty} left`}
+                        </span>
+                      </div>
+                    </div>
+
+                    {qty === 0 ? (
+                      <button
+                        type="button"
+                        disabled={outOfStock}
+                        onClick={() => addProductToCart(p)}
+                        className="w-full py-2.5 rounded-xl bg-mahogany hover:bg-mahogany-dark text-parchment font-extrabold text-xs disabled:opacity-40 cursor-pointer"
+                      >
+                        + Add
+                      </button>
+                    ) : (
+                      <div className="flex items-center justify-between gap-1 bg-parchment rounded-xl p-1 border border-border-warm">
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateQty(p.id, qty - 1)}
+                          className="w-9 h-9 rounded-lg bg-white border border-border-warm font-extrabold text-base flex items-center justify-center cursor-pointer"
+                        >
+                          −
+                        </button>
+                        <span className="font-mono font-black text-base text-mahogany">
+                          {qty}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateQty(p.id, qty + 1)}
+                          className="w-9 h-9 rounded-lg bg-cranberry text-white font-extrabold text-base flex items-center justify-center cursor-pointer"
+                        >
+                          +
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {liveCartItems.length > 0 && (
+            <div className="sticky bottom-3 z-20 bg-mahogany text-parchment rounded-2xl p-3.5 shadow-2xl flex items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] text-parchment/75 font-bold">
+                  {liveCartItems.reduce((s, i) => s + i.quantity, 0)} item(s) · Walk-in Fast Bill
+                </div>
+                <div className="font-mono text-2xl font-black text-gold">
+                  {formatINR(totals.finalTotal)}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleFastCheckoutNow}
+                className="px-5 py-3.5 rounded-xl bg-cranberry hover:bg-cranberry-hover text-white font-extrabold text-sm sm:text-base shadow-lg inline-flex items-center gap-2 cursor-pointer"
+              >
+                <span>Pay Now</span>
+                <ArrowRight className="w-5 h-5" />
+              </button>
+            </div>
+          )}
+        </div>
+      ) : posMode === "pickup" ? (
         <PickupTab
           initialQuery={initialPickupQuery}
           activeUpi={activeUpi}
@@ -2209,39 +2447,7 @@ export function BillingWizard({
                 </div>
               </div>
 
-              {/* Quick UPI Account Switcher for Admins (in case primary bank server is down) */}
-              {isAdmin &&
-                upiAccounts.length > 1 &&
-                (order.paymentMode === "UPI" ||
-                  order.paymentMode === "Split") && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs">
-                    <span className="font-bold text-amber-950">
-                      UPI QR Account:
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {upiAccounts.map((acc) => {
-                        const isCurrent = acc.id === activeUpi?.id;
-                        return (
-                          <button
-                            key={acc.id}
-                            type="button"
-                            disabled={switchingUpi}
-                            onClick={() => handleQuickSwitchUpi(acc.id)}
-                            className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer transition-colors ${
-                              isCurrent
-                                ? "bg-pine text-white shadow-xs"
-                                : "bg-white border border-amber-300 text-amber-950 hover:bg-amber-100"
-                            }`}
-                          >
-                            {acc.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-              {/* Payment Mode Switcher: UPI | Cash | Split */}
+              {/* Payment Mode Switcher: UPI (Default) | Cash | Split */}
               <div className="grid grid-cols-3 gap-2">
                 {(
                   [
@@ -2322,88 +2528,87 @@ export function BillingWizard({
                 </div>
               )}
 
-              {/* Split Payment (UPI + Cash) */}
+              {/* Split Payment (Step 1: UPI Auto-Verify -> Step 2: Cash Payment Received) */}
               {order.paymentMode === "Split" && (
                 <div className="space-y-3">
-                  <div className="bg-white rounded-2xl border border-border-warm p-4 space-y-3 shadow-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-bold text-mahogany">
-                        Split Payment (UPI + Cash)
-                      </span>
-                      <span className="text-lg font-extrabold text-cranberry">
-                        Total {formatINR(totals.finalTotal)}
-                      </span>
-                    </div>
+                  {!splitUpiTicked ? (
+                    <>
+                      <div className="bg-white rounded-2xl border border-border-warm p-4 space-y-3 shadow-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-bold text-mahogany">
+                            Step 1 of 2 · Collect UPI First
+                          </span>
+                          <span className="text-lg font-extrabold text-cranberry">
+                            Total {formatINR(totals.finalTotal)}
+                          </span>
+                        </div>
 
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-bold text-mahogany mb-1">
-                          UPI Amount (₹)
-                        </label>
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          min={1}
-                          max={Math.max(1, totals.finalTotal - 1)}
-                          value={splitUpiInput}
-                          onChange={(e) => {
-                            setSplitUpiInput(e.target.value);
-                            setSplitUpiTicked(false);
-                          }}
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-parchment border border-border-warm text-base font-bold"
-                        />
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-bold text-mahogany mb-1">
+                              UPI Amount (₹)
+                            </label>
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              min={1}
+                              max={Math.max(1, totals.finalTotal - 1)}
+                              value={splitUpiInput}
+                              onChange={(e) => {
+                                setSplitUpiInput(e.target.value);
+                                setSplitUpiTicked(false);
+                                setSplitCashTicked(false);
+                              }}
+                              className="w-full px-3.5 py-2.5 rounded-xl bg-parchment border border-border-warm text-base font-bold"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-bold text-mahogany mb-1">
+                              Remaining Cash (₹)
+                            </label>
+                            <div className="px-3.5 py-2.5 rounded-xl bg-parchment-deep/70 border border-border-warm text-base font-extrabold text-espresso">
+                              {formatINR(splitCashAmount)}
+                            </div>
+                          </div>
+                        </div>
                       </div>
-                      <div>
-                        <label className="block text-xs font-bold text-mahogany mb-1">
-                          Cash Amount (₹)
-                        </label>
-                        <div className="px-3.5 py-2.5 rounded-xl bg-parchment-deep/70 border border-border-warm text-base font-extrabold text-espresso">
+
+                      {splitUpiAmount >= 1 && (
+                        <UpiQrCard
+                          amount={splitUpiAmount}
+                          reference={order.paymentRef}
+                          customerName={order.isWalkIn ? "" : order.name}
+                          onQrReady={setLiveQrImageUrl}
+                          onRazorpayPaid={() => {
+                            setSplitUpiTicked(true);
+                            setSplitCashTicked(true);
+                          }}
+                        />
+                      )}
+                    </>
+                  ) : (
+                    <div className="bg-white rounded-3xl border-2 border-pine/40 p-5 space-y-4 shadow-sm">
+                      <div className="p-3.5 rounded-2xl bg-pine/12 border border-pine/30 flex items-center gap-2.5 text-pine">
+                        <CheckCircle2 className="w-6 h-6 shrink-0" />
+                        <div>
+                          <div className="font-extrabold text-sm">
+                            Step 1 Complete · UPI {formatINR(splitUpiAmount)} Verified!
+                          </div>
+                          <div className="text-xs opacity-85">
+                            Now collect the remaining cash below to finish the order.
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="text-center py-2 space-y-1">
+                        <div className="text-xs font-bold uppercase tracking-wider text-espresso/60">
+                          Step 2 of 2 · Collect Remaining Cash
+                        </div>
+                        <div className="text-4xl font-extrabold text-cranberry">
                           {formatINR(splitCashAmount)}
                         </div>
                       </div>
                     </div>
-
-                    <p className="text-xs font-bold text-center text-mahogany bg-parchment py-2 rounded-xl">
-                      UPI {formatINR(splitUpiAmount)} + Cash{" "}
-                      {formatINR(splitCashAmount)}
-                    </p>
-
-                    {/* Dual Confirmation Ticks */}
-                    <div className="space-y-2 pt-1">
-                      <label className="flex items-center gap-2.5 p-3 rounded-xl bg-parchment border border-border-warm text-sm font-semibold cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={splitUpiTicked}
-                          onChange={(e) => setSplitUpiTicked(e.target.checked)}
-                          className="w-5 h-5 accent-pine rounded"
-                        />
-                        <span>UPI {formatINR(splitUpiAmount)} received</span>
-                      </label>
-                      <label className="flex items-center gap-2.5 p-3 rounded-xl bg-parchment border border-border-warm text-sm font-semibold cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={splitCashTicked}
-                          onChange={(e) => setSplitCashTicked(e.target.checked)}
-                          className="w-5 h-5 accent-pine rounded"
-                        />
-                        <span>Cash {formatINR(splitCashAmount)} received</span>
-                      </label>
-                    </div>
-                  </div>
-
-                  {/* QR for UPI part ONLY */}
-                  {splitUpiAmount >= 1 && (
-                    <UpiQrCard
-                      vpa={effectiveVpa}
-                      payeeName={effectivePayee}
-                      accountLabel={activeUpi?.label}
-                      amount={splitUpiAmount}
-                      reference={order.paymentRef}
-                      customerName={order.isWalkIn ? "" : order.name}
-                      compact
-                      onQrReady={setLiveQrImageUrl}
-                      onRazorpayPaid={() => setSplitUpiTicked(true)}
-                    />
                   )}
                 </div>
               )}
@@ -2412,37 +2617,36 @@ export function BillingWizard({
               <div className="flex items-start gap-2 p-3 rounded-xl bg-pine/10 border border-pine/25 text-pine text-xs">
                 <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
-                  Stock is deducted <strong>only</strong> when you tap{" "}
-                  <strong>Payment received</strong>. Cancel anytime with 0 stock
-                  deducted.
+                  Stock is deducted <strong>automatically</strong> once payment is
+                  verified. Cancel anytime with 0 stock deducted.
                 </span>
               </div>
 
-              {/* Action Buttons */}
+              {/* Action Buttons: NO manual button for pure UPI (auto-verifies)! */}
               <div className="space-y-2.5">
-                <button
-                  type="button"
-                  disabled={
-                    submitting ||
-                    (order.paymentMode === "UPI" &&
-                      totals.finalTotal > 0 &&
-                      !hasValidUpi) ||
-                    (order.paymentMode === "Split" &&
-                      (!hasValidUpi ||
-                        !splitValid ||
-                        !splitUpiTicked ||
-                        !splitCashTicked))
-                  }
-                  onClick={handlePaymentReceived}
-                  className="w-full py-4 px-5 rounded-2xl bg-pine hover:bg-pine/90 text-white font-extrabold text-base shadow-xl disabled:opacity-45 cursor-pointer flex items-center justify-center gap-2"
-                >
-                  <CheckCircle2 className="w-5 h-5" />
-                  <span>
-                    {submitting
-                      ? "Confirming Sale…"
-                      : `Payment received (${order.paymentMode}) · ${formatINR(totals.finalTotal)}`}
-                  </span>
-                </button>
+                {(order.paymentMode === "Cash" ||
+                  totals.finalTotal <= 0 ||
+                  (order.paymentMode === "Split" && splitUpiTicked)) && (
+                  <button
+                    type="button"
+                    disabled={
+                      submitting ||
+                      (order.paymentMode === "Split" &&
+                        (!splitValid || !splitUpiTicked))
+                    }
+                    onClick={handlePaymentReceived}
+                    className="w-full py-4 px-5 rounded-2xl bg-pine hover:bg-pine/90 text-white font-extrabold text-base shadow-xl disabled:opacity-45 cursor-pointer flex items-center justify-center gap-2"
+                  >
+                    <CheckCircle2 className="w-5 h-5" />
+                    <span>
+                      {submitting
+                        ? "Confirming Sale…"
+                        : order.paymentMode === "Split"
+                          ? `Payment Received (Cash ${formatINR(splitCashAmount)}) · Complete Order`
+                          : `Payment Received (Cash) · ${formatINR(totals.finalTotal)}`}
+                    </span>
+                  </button>
+                )}
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
@@ -2550,119 +2754,86 @@ export function BillingWizard({
         </div>
       )}
 
-      {/* Sale Confirmed Receipt Modal */}
+      {/* Full-Screen Sale Confirmed Success View */}
       {confirmedInvoice && (
-        <div className="fixed inset-0 z-50 bg-espresso/65 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-border-warm overflow-hidden">
-            <div className="bg-pine text-white p-6 text-center space-y-2">
-              <div className="w-14 h-14 rounded-full bg-white/15 flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-8 h-8" />
-              </div>
-              <h2 className="font-serif text-2xl font-bold">
-                Payment Confirmed!
-              </h2>
-              <p className="text-xs text-white/85">
-                Invoice{" "}
-                <strong className="font-mono">
-                  {confirmedInvoice.invoice_number}
-                </strong>
-                {confirmedInvoice.payment_ref
-                  ? ` · Ref ${confirmedInvoice.payment_ref}`
-                  : ""}
-              </p>
+        <div className="fixed inset-0 z-50 bg-pine text-white flex flex-col items-center justify-between p-6 sm:p-10 overflow-y-auto">
+          <div className="flex-1 flex flex-col items-center justify-center text-center max-w-lg w-full space-y-6 py-6">
+            <div className="w-24 h-24 rounded-full bg-white/15 flex items-center justify-center shadow-2xl">
+              <CheckCircle2 className="w-14 h-14 text-white" />
             </div>
 
-            <div className="p-5 space-y-4">
-              <div className="flex items-center justify-between text-sm bg-parchment p-3.5 rounded-xl border border-border-warm">
-                <div className="flex items-center gap-2 text-mahogany font-bold">
-                  <Receipt className="w-4 h-4 text-cranberry" />
-                  <span>{confirmedInvoice.customer_name || "Walk-in"}</span>
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-mahogany text-parchment text-xs font-bold">
-                  {confirmedInvoice.payment_mode}
-                </span>
+            <div className="space-y-2">
+              <h2 className="font-serif text-3xl sm:text-5xl font-bold leading-tight">
+                {confirmedInvoice.customer_name &&
+                confirmedInvoice.customer_name.toLowerCase() !== "walk-in customer"
+                  ? `${confirmedInvoice.customer_name}'s order is successfully done!`
+                  : "Order is successfully done!"}
+              </h2>
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/15 text-gold font-mono text-base sm:text-lg font-extrabold">
+                <span>Order #{confirmedInvoice.invoice_number}</span>
+                <span>·</span>
+                <span>{confirmedInvoice.payment_mode}</span>
               </div>
+            </div>
 
-              {confirmedInvoice.items && confirmedInvoice.items.length > 0 && (
-                <div className="divide-y divide-parchment-deep text-sm max-h-48 overflow-y-auto">
-                  {confirmedInvoice.items.map((item) => (
-                    <div
-                      key={item.id}
-                      className="py-2 flex items-center justify-between gap-2"
-                    >
-                      <span className="text-espresso">
-                        {item.product_name}{" "}
-                        <span className="text-espresso/60">
-                          × {item.quantity}
-                        </span>
-                      </span>
-                      <span className="font-bold text-mahogany">
-                        {formatINR(item.line_total)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
+            <div className="text-5xl sm:text-6xl font-extrabold tracking-tight text-white">
+              {formatINR(confirmedInvoice.final_total)}
+            </div>
 
-              <div className="flex items-center justify-between pt-3 border-t border-border-warm text-lg font-extrabold text-mahogany">
-                <span>Total Paid</span>
-                <span className="text-pine">
-                  {formatINR(confirmedInvoice.final_total)}
+            {confirmedInvoice.customer_email && (
+              <div className="px-4 py-2.5 rounded-2xl bg-white/12 text-xs sm:text-sm font-semibold flex items-center gap-2">
+                <Mail className="w-4 h-4 shrink-0" />
+                <span>
+                  {emailStatus === "sending" &&
+                    `Emailing invoice to ${confirmedInvoice.customer_email}…`}
+                  {emailStatus === "sent" &&
+                    `Invoice emailed to ${confirmedInvoice.customer_email}`}
+                  {emailStatus === "failed" &&
+                    (emailMsg || "Email queued for retry")}
                 </span>
+                {emailStatus === "failed" && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setEmailStatus("sending");
+                      const res = await sendAndTrackInvoiceEmail(
+                        confirmedInvoice,
+                        settings
+                      );
+                      setEmailStatus(res.sent ? "sent" : "failed");
+                      setEmailMsg(res.error ?? null);
+                    }}
+                    className="underline font-extrabold ml-1 cursor-pointer"
+                  >
+                    Resend
+                  </button>
+                )}
               </div>
+            )}
 
-              {confirmedInvoice.customer_email && (
-                <div
-                  className={`p-3 rounded-xl text-xs flex items-center justify-between gap-2 ${
-                    emailStatus === "sent"
-                      ? "bg-pine/10 text-pine"
-                      : emailStatus === "failed"
-                        ? "bg-amber-50 text-amber-900 border border-amber-200"
-                        : "bg-parchment text-espresso/75"
-                  }`}
-                >
-                  <span className="flex items-center gap-1.5 font-semibold truncate">
-                    <Mail className="w-4 h-4 shrink-0" />
-                    {emailStatus === "sending" &&
-                      `Emailing PDF to ${confirmedInvoice.customer_email}…`}
-                    {emailStatus === "sent" &&
-                      `Invoice PDF sent to ${confirmedInvoice.customer_email}`}
-                    {emailStatus === "failed" &&
-                      (emailMsg || "Email queued for retry")}
-                  </span>
-                  {emailStatus === "failed" && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        setEmailStatus("sending");
-                        const res = await sendAndTrackInvoiceEmail(
-                          confirmedInvoice,
-                          settings
-                        );
-                        setEmailStatus(res.sent ? "sent" : "failed");
-                        setEmailMsg(res.error ?? null);
-                      }}
-                      className="font-bold underline shrink-0 cursor-pointer"
-                    >
-                      Resend
-                    </button>
-                  )}
-                </div>
-              )}
+            <div className="w-full max-w-md space-y-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmedInvoice(null)}
+                className="w-full py-5 px-6 rounded-2xl bg-white hover:bg-parchment text-pine font-extrabold text-lg sm:text-xl shadow-2xl flex items-center justify-center gap-2.5 cursor-pointer"
+              >
+                <span>Move to Next Order</span>
+                <ArrowRight className="w-6 h-6" />
+              </button>
 
               <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => downloadInvoicePdf(confirmedInvoice, settings)}
-                  className="py-2.5 px-2 rounded-xl bg-parchment hover:bg-parchment-deep border border-border-warm text-mahogany font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="py-3 px-2 rounded-xl bg-white/12 hover:bg-white/20 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <FileDown className="w-4 h-4 text-cranberry" />
+                  <FileDown className="w-4 h-4" />
                   <span>PDF</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => printThermalReceipt(confirmedInvoice, settings)}
-                  className="py-2.5 px-2 rounded-xl bg-parchment hover:bg-parchment-deep border border-border-warm text-mahogany font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="py-3 px-2 rounded-xl bg-white/12 hover:bg-white/20 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Printer className="w-4 h-4" />
                   <span>Print</span>
@@ -2671,21 +2842,12 @@ export function BillingWizard({
                   href={buildWhatsAppShareUrl(confirmedInvoice, settings)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="py-2.5 px-2 rounded-xl bg-pine/12 hover:bg-pine/20 text-pine font-bold text-xs flex items-center justify-center gap-1.5"
+                  className="py-3 px-2 rounded-xl bg-white/12 hover:bg-white/20 text-white font-bold text-xs flex items-center justify-center gap-1.5"
                 >
                   <Share2 className="w-4 h-4" />
                   <span>WhatsApp</span>
                 </a>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setConfirmedInvoice(null)}
-                className="w-full py-4 rounded-xl bg-cranberry hover:bg-cranberry-hover text-white font-extrabold text-base shadow-md flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Sparkles className="w-5 h-5" />
-                <span>Start Next Sale</span>
-              </button>
             </div>
           </div>
         </div>

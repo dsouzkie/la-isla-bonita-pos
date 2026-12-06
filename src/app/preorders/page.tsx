@@ -45,12 +45,10 @@ import type { Product } from "@/types/database";
 
 type ViewTab =
   | "review"
-  | "verify"
   | "wa_pending"
   | "wa_confirmed"
   | "t1_sent"
   | "bulk"
-  | "bake"
   | "closed";
 
 function parseWeightGrams(weightSize: string | null | undefined, name: string): number {
@@ -171,10 +169,7 @@ export default function PreordersPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<ViewTab>("review");
-  const [reviewScope, setReviewScope] = useState<"active_and_done" | "open_only">(
-    "active_and_done"
-  );
-  const [copiedReview, setCopiedReview] = useState(false);
+  const [reviewSearch, setReviewSearch] = useState("");
   const [didAutoSelectVerify, setDidAutoSelectVerify] = useState(false);
   const [search, setSearch] = useState("");
   const [busyVerifyId, setBusyVerifyId] = useState<string | null>(null);
@@ -215,10 +210,6 @@ export default function PreordersPage() {
       setOrders(po);
       setProducts(prods);
       setPendingApprovals(pending);
-      if (isAdmin && !didAutoSelectVerify && pending.length > 0) {
-        setTab("verify");
-        setDidAutoSelectVerify(true);
-      }
     } catch (err) {
       setToast({
         type: "err",
@@ -425,16 +416,12 @@ export default function PreordersPage() {
       prodByName.set(p.name.trim().toLowerCase(), p);
     }
 
-    const included = orders.filter((o) => {
-      if (reviewScope === "open_only") {
-        return o.status === "booked" || o.status === "ready";
-      }
-      return (
+    const included = orders.filter(
+      (o) =>
         o.status === "booked" ||
         o.status === "ready" ||
         o.status === "picked_up"
-      );
-    });
+    );
 
     let totalOrders = included.length;
     let openOrders = 0;
@@ -573,9 +560,10 @@ export default function PreordersPage() {
       .sort((a, b) => b.totalQty - a.totalQty);
 
     const grossProfit = totalRevenue - totalCost;
-    const grossMarginPct = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
     const estRazorpayFee = totalRevenue * 0.0236;
-    const netProfitAfterMaxFee = grossProfit - estRazorpayFee;
+    const netProfitAfterFee = grossProfit - estRazorpayFee;
+    const netMarginPct =
+      totalRevenue > 0 ? (netProfitAfterFee / totalRevenue) * 100 : 0;
 
     return {
       included,
@@ -593,9 +581,9 @@ export default function PreordersPage() {
       totalBalance,
       totalCost,
       grossProfit,
-      grossMarginPct,
       estRazorpayFee,
-      netProfitAfterMaxFee,
+      netProfitAfterFee,
+      netMarginPct,
       families,
       allVariants: Array.from(skuMap.values()).sort(
         (a, b) =>
@@ -603,39 +591,19 @@ export default function PreordersPage() {
           a.unitGrams - b.unitGrams
       ),
     };
-  }, [orders, products, pendingApprovals.length, reviewScope]);
+  }, [orders, products, pendingApprovals.length]);
 
-  const handleCopyReviewSummary = async () => {
-    const lines: string[] = [
-      `🎄 Marcelino's Pre-Orders Review (${reviewStats.totalOrders} Orders · ${reviewStats.totalPieces} Cakes · ${formatWeightKg(reviewStats.totalGrams)})`,
-      ``,
-    ];
-    for (const fam of reviewStats.families) {
-      const parts = fam.variants.map((v) => `${v.weightLabel} ×${v.qty}`).join(" | ");
-      lines.push(
-        `• ${fam.family}: ${parts} — Total ${fam.totalQty} pcs (${formatWeightKg(fam.totalGrams)})`
-      );
-    }
-    lines.push(
-      ``,
-      `💰 Total Revenue: ${formatINR(reviewStats.totalRevenue)}`,
-      `✅ Advance Collected: ${formatINR(reviewStats.totalAdvance)}`,
-      `💳 Balance Due at Pickup: ${formatINR(reviewStats.totalBalance)}`
+  const filteredReviewOrders = useMemo(() => {
+    const q = reviewSearch.trim().toLowerCase();
+    if (!q) return reviewStats.included;
+    return reviewStats.included.filter(
+      (o) =>
+        o.order_no.toLowerCase().includes(q) ||
+        o.pickup_code.toLowerCase().includes(q) ||
+        o.customer_name.toLowerCase().includes(q) ||
+        o.customer_phone.toLowerCase().includes(q)
     );
-    if (isAdmin) {
-      lines.push(
-        `🧾 Making Cost: ${formatINR(reviewStats.totalCost)}`,
-        `📈 Gross Profit: ${formatINR(reviewStats.grossProfit)} (${reviewStats.grossMarginPct.toFixed(1)}%)`
-      );
-    }
-    try {
-      await navigator.clipboard.writeText(lines.join("\n"));
-      setCopiedReview(true);
-      setTimeout(() => setCopiedReview(false), 2000);
-    } catch {
-      setToast({ type: "err", text: "Could not copy summary to clipboard." });
-    }
-  };
+  }, [reviewStats.included, reviewSearch]);
 
   const handlePrintBakePdf = () => {
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -778,26 +746,15 @@ export default function PreordersPage() {
           <div>
             <h1 className="font-serif text-2xl sm:text-3xl font-bold text-mahogany flex items-center gap-2">
               <CalendarCheck className="w-7 h-7 text-cranberry" />
-              <span>Pre-Orders (Pay at Pickup)</span>
+              <span>Pre-Order Stats &amp; Orders</span>
             </h1>
             <p className="text-sm text-espresso/75 mt-0.5">
-              5% off locked at booking · Stock is deducted only when paid at
-              pickup
+              Live pre-order totals, product weights &amp; pickup tracking
             </p>
           </div>
 
           <div className="flex items-center gap-2">
-            {bakeSheet.length > 0 && (
-              <button
-                type="button"
-                onClick={handlePrintBakePdf}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-border-warm text-mahogany font-bold text-xs cursor-pointer"
-              >
-                <Printer className="w-4 h-4 text-cranberry" />
-                <span>Bake Sheet PDF</span>
-              </button>
-            )}
-            {(isAdmin || isLaptop) && (
+            {isAdmin && (
               <button
                 type="button"
                 onClick={() => {
@@ -883,43 +840,21 @@ export default function PreordersPage() {
           </div>
         )}
 
-        {/* Filter Tabs */}
+        {/* Filter Tabs (Team Members see Pre-Order Stats only; Admin sees all tabs) */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => setTab("verify")}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer ${
-                tab === "verify"
-                  ? "bg-cranberry text-white shadow-xs"
-                  : "bg-white border border-cranberry/40 text-cranberry hover:bg-cranberry/5"
-              }`}
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Verify Payments</span>
-              {pendingApprovals.length > 0 && (
-                <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                    tab === "verify"
-                      ? "bg-white text-cranberry"
-                      : "bg-cranberry text-white"
-                  }`}
-                >
-                  {pendingApprovals.length}
-                </span>
-              )}
-            </button>
-          )}
           {(
-            [
-              { id: "review", label: "Pre-Orders Review", count: reviewStats.totalOrders },
-              { id: "wa_pending", label: "1. Send WhatsApp", count: waCounts.pending },
-              { id: "wa_confirmed", label: "2. WA Confirmed / T-1", count: waCounts.confirmed },
-              { id: "t1_sent", label: "3. Final Pickup (T-1 Sent)", count: waCounts.t1Sent },
-              { id: "bulk", label: "Bulk / Delivery", count: waCounts.bulk },
-              { id: "bake", label: "Bake Sheet", count: null },
-              { id: "closed", label: "Completed / Cancelled", count: null },
-            ] as const
+            isAdmin
+              ? ([
+                  { id: "review", label: "Pre-Order Stats", count: reviewStats.totalOrders },
+                  { id: "wa_pending", label: "1. Send WhatsApp", count: waCounts.pending },
+                  { id: "wa_confirmed", label: "2. WA Confirmed / T-1", count: waCounts.confirmed },
+                  { id: "t1_sent", label: "3. Final Pickup (T-1 Sent)", count: waCounts.t1Sent },
+                  { id: "bulk", label: "Bulk / Delivery", count: waCounts.bulk },
+                  { id: "closed", label: "Completed / Cancelled", count: null },
+                ] as const)
+              : ([
+                  { id: "review", label: "Pre-Order Stats", count: reviewStats.totalOrders },
+                ] as const)
           ).map((t) => (
             <button
               key={t.id}
@@ -949,54 +884,9 @@ export default function PreordersPage() {
 
         {tab === "review" ? (
           <div className="space-y-5">
-            {/* Scope Toggle + Copy Summary */}
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl border border-border-warm p-3 shadow-xs">
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setReviewScope("active_and_done")}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
-                    reviewScope === "active_and_done"
-                      ? "bg-mahogany text-parchment"
-                      : "bg-parchment-deep text-espresso/75 hover:text-espresso"
-                  }`}
-                >
-                  All Verified &amp; Completed
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setReviewScope("open_only")}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
-                    reviewScope === "open_only"
-                      ? "bg-mahogany text-parchment"
-                      : "bg-parchment-deep text-espresso/75 hover:text-espresso"
-                  }`}
-                >
-                  Open to Bake Only
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={handleCopyReviewSummary}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-pine hover:bg-pine/90 text-white text-xs font-bold cursor-pointer"
-              >
-                {copiedReview ? (
-                  <>
-                    <Check className="w-3.5 h-3.5" />
-                    <span>Copied!</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>Copy Summary for Baker</span>
-                  </>
-                )}
-              </button>
-            </div>
-
             {loading ? (
               <div className="bg-white rounded-2xl border border-border-warm p-10 text-center text-sm text-espresso/60">
-                Loading pre-orders review…
+                Loading pre-order stats…
               </div>
             ) : (
               <>
@@ -1080,14 +970,14 @@ export default function PreordersPage() {
 
                       <div className="bg-pine/10 rounded-2xl border border-pine/30 p-4 shadow-xs">
                         <div className="text-[11px] font-bold uppercase tracking-wider text-pine">
-                          Gross Profit &amp; Margin
+                          Net Profit &amp; Margin (After Razorpay Fee)
                         </div>
                         <div className="font-mono text-2xl sm:text-3xl font-black text-pine mt-1">
-                          {formatINR(reviewStats.grossProfit)}
+                          {formatINR(reviewStats.netProfitAfterFee)}
                         </div>
                         <div className="text-[11px] font-bold text-pine/90 mt-1">
-                          {reviewStats.grossMarginPct.toFixed(1)}% margin · Net after max 2.36% RZP fee:{" "}
-                          {formatINR(reviewStats.netProfitAfterMaxFee)}
+                          {reviewStats.netMarginPct.toFixed(1)}% net margin · RZP fee −
+                          {formatINR(reviewStats.estRazorpayFee)} (2.36%)
                         </div>
                       </div>
                     </>
@@ -1182,12 +1072,23 @@ export default function PreordersPage() {
                   )}
                 </div>
 
-                {/* Whole Orders List Table */}
+                {/* Whole Orders List Table with Instant Search */}
                 <div className="bg-white rounded-2xl border border-border-warm p-4 sm:p-5 space-y-3 shadow-xs">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <h2 className="font-serif text-lg font-bold text-mahogany">
-                      All Included Pre-Orders ({reviewStats.included.length})
+                      All Included Pre-Orders ({filteredReviewOrders.length}
+                      {reviewSearch.trim() ? ` of ${reviewStats.included.length}` : ""})
                     </h2>
+                    <div className="relative w-full sm:w-72">
+                      <Search className="w-4 h-4 text-espresso/45 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="search"
+                        value={reviewSearch}
+                        onChange={(e) => setReviewSearch(e.target.value)}
+                        placeholder="Search name, PIN, order ID, phone…"
+                        className="w-full pl-9 pr-3 py-2 rounded-xl bg-parchment border border-border-warm text-xs sm:text-sm"
+                      />
+                    </div>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs sm:text-sm border-collapse">
@@ -1202,7 +1103,17 @@ export default function PreordersPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border-warm/60">
-                        {reviewStats.included.map((o) => (
+                        {filteredReviewOrders.length === 0 ? (
+                          <tr>
+                            <td
+                              colSpan={6}
+                              className="py-6 text-center text-xs text-espresso/60"
+                            >
+                              No matching pre-orders found.
+                            </td>
+                          </tr>
+                        ) : (
+                          filteredReviewOrders.map((o) => (
                           <tr key={o.id} className="hover:bg-parchment/40">
                             <td className="py-2.5 pr-3 font-mono whitespace-nowrap">
                               <div className="font-extrabold text-mahogany">
@@ -1211,6 +1122,17 @@ export default function PreordersPage() {
                               <div className="text-[11px] text-espresso/65">
                                 PIN {o.pickup_code}
                               </div>
+                              {o.created_at && (
+                                <div className="text-[10px] text-espresso/55 font-sans mt-0.5">
+                                  {new Date(o.created_at).toLocaleString("en-IN", {
+                                    day: "2-digit",
+                                    month: "short",
+                                    hour: "numeric",
+                                    minute: "2-digit",
+                                    hour12: true,
+                                  })}
+                                </div>
+                              )}
                             </td>
                             <td className="py-2.5 pr-3">
                               <div className="font-bold text-espresso">
@@ -1247,221 +1169,13 @@ export default function PreordersPage() {
                               )}
                             </td>
                           </tr>
-                        ))}
+                        ))
+                        )}
                       </tbody>
                     </table>
                   </div>
                 </div>
               </>
-            )}
-          </div>
-        ) : tab === "verify" && isAdmin ? (
-          <div className="space-y-4">
-            {loading ? (
-              <div className="bg-white rounded-2xl border border-border-warm p-10 text-center text-sm text-espresso/60">
-                Loading pending pre-orders…
-              </div>
-            ) : pendingApprovals.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-border-warm p-10 text-center space-y-2">
-                <CheckCircle2 className="w-10 h-10 text-pine mx-auto" />
-                <div className="font-serif text-lg font-bold text-mahogany">
-                  All Caught Up!
-                </div>
-                <p className="text-xs text-espresso/65">
-                  No pre-orders waiting for payment verification right now.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {pendingApprovals.map((po) => {
-                  const busy = busyVerifyId === po.id;
-                  return (
-                    <div
-                      key={po.id}
-                      className="bg-white rounded-2xl border border-border-warm p-4 space-y-3 shadow-xs"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-extrabold text-sm text-mahogany">
-                              {po.order_id}
-                            </span>
-                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-mono text-xs font-extrabold">
-                              PIN {po.pickup_pin}
-                            </span>
-                          </div>
-                          <div className="font-bold text-base text-espresso mt-0.5">
-                            {po.customer_name}
-                          </div>
-                          <div className="text-xs text-espresso/70">
-                            {po.customer_phone}
-                            {po.customer_email ? ` · ${po.customer_email}` : ""}
-                          </div>
-                          <div className="text-[11px] text-espresso/50 mt-0.5">
-                            {new Date(po.created_at).toLocaleString("en-IN", {
-                              day: "2-digit",
-                              month: "short",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <div className="text-[11px] uppercase tracking-wider text-espresso/55 font-bold">
-                            20% Advance
-                          </div>
-                          <div className="font-mono font-extrabold text-lg text-pine">
-                            {formatINR(po.advance_paid)}
-                          </div>
-                          <div className="text-[11px] text-cranberry font-bold">
-                            Bal: {formatINR(po.balance_due)}
-                          </div>
-                        </div>
-                      </div>
-
-                      {po.duplicate_flag && (
-                        <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold flex items-center gap-2">
-                          <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
-                          <span>{po.duplicate_flag}</span>
-                        </div>
-                      )}
-
-                      <div className="p-2.5 rounded-xl bg-parchment border border-border-warm text-xs space-y-1">
-                        {po.items.map((it, idx) => (
-                          <div
-                            key={`${po.id}-${it.sku}-${idx}`}
-                            className="flex justify-between gap-2"
-                          >
-                            <span className="font-medium text-espresso">
-                              {it.name}{" "}
-                              {it.size_label ? `(${it.size_label})` : ""} ×{" "}
-                              {it.qty}
-                            </span>
-                            <span className="font-mono font-bold text-mahogany shrink-0">
-                              {formatINR(it.line_total)}
-                            </span>
-                          </div>
-                        ))}
-                        <div className="pt-1 mt-1 border-t border-border-warm flex justify-between font-bold">
-                          <span>Total (after 10% off)</span>
-                          <span className="font-mono">
-                            {formatINR(po.discounted_total)}
-                          </span>
-                        </div>
-                        {po.upi_txn_id && (
-                          <div className="text-[11px] text-espresso/70 pt-0.5">
-                            UTR: <strong className="font-mono">{po.upi_txn_id}</strong>
-                          </div>
-                        )}
-                        {po.notes && (
-                          <div className="text-[11px] text-espresso/70">
-                            Note: {po.notes}
-                          </div>
-                        )}
-                      </div>
-
-                      {po.screenshot_url ? (
-                        <div className="space-y-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setLightboxUrl(po.screenshot_url)}
-                            className="w-full rounded-xl overflow-hidden border border-border-warm bg-parchment-deep/50 p-1.5 hover:border-cranberry transition-colors cursor-pointer"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={po.screenshot_url}
-                              alt={`Payment proof for ${po.order_id}`}
-                              className="max-h-56 mx-auto rounded-lg object-contain"
-                            />
-                          </button>
-                          <div className="flex items-center justify-between text-[11px]">
-                            <button
-                              type="button"
-                              onClick={() => setLightboxUrl(po.screenshot_url)}
-                              className="text-cranberry font-bold hover:underline cursor-pointer"
-                            >
-                              Tap screenshot to zoom
-                            </button>
-                            <a
-                              href={po.screenshot_url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-espresso/70 hover:text-mahogany font-semibold"
-                            >
-                              <span>Open in tab</span>
-                              <ExternalLink className="w-3 h-3" />
-                            </a>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="p-3 rounded-xl bg-cranberry/10 text-cranberry text-xs font-bold">
-                          No screenshot uploaded.
-                        </div>
-                      )}
-
-                      <div className="grid grid-cols-2 gap-2 pt-1">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => handleApprovePreorder(po)}
-                          className="py-2.5 px-3 rounded-xl bg-pine hover:bg-pine/90 text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                        >
-                          <CheckCircle2 className="w-4 h-4" />
-                          <span>{busy ? "Working…" : "Approve"}</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => {
-                            setRejectReason(REJECT_REASONS[0]);
-                            setRejectTarget(po);
-                          }}
-                          className="py-2.5 px-3 rounded-xl bg-white border border-cranberry/40 text-cranberry hover:bg-cranberry/5 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                        >
-                          <XCircle className="w-4 h-4" />
-                          <span>Reject</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        ) : tab === "bake" ? (
-          <div className="space-y-4">
-            {bakeSheet.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-border-warm p-10 text-center text-sm text-espresso/60">
-                No open pre-orders to bake.
-              </div>
-            ) : (
-              bakeSheet.map((day) => (
-                <div
-                  key={day.date}
-                  className="bg-white rounded-2xl border border-border-warm p-4 space-y-2.5 shadow-xs"
-                >
-                  <h2 className="font-serif text-lg font-bold text-mahogany flex items-center gap-2">
-                    <ChefHat className="w-5 h-5 text-cranberry" />
-                    <span>Pickup Date: {day.date}</span>
-                  </h2>
-                  <div className="divide-y divide-parchment-deep text-sm">
-                    {day.items.map((it) => (
-                      <div
-                        key={`${it.name}-${it.size}`}
-                        className="py-2 flex items-center justify-between"
-                      >
-                        <span className="font-semibold text-espresso">
-                          {it.name}
-                          {it.size ? ` (${it.size})` : ""}
-                        </span>
-                        <span className="px-3 py-1 rounded-full bg-cranberry/12 text-cranberry font-extrabold text-xs">
-                          {it.qty} pcs
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))
             )}
           </div>
         ) : (
@@ -1585,32 +1299,9 @@ export default function PreordersPage() {
                           </button>
                         )}
                         {["booked", "ready"].includes(po.status) && !po.whatsapp_confirmed_sent_at && (
-                          <a
-                            href={buildVerifiedWhatsAppUrl({
-                              phone: po.customer_phone,
-                              customerName: po.customer_name,
-                              orderNo: po.order_no,
-                              pickupPin: po.pickup_code,
-                              itemsSummary: po.items
-                                .map((it) => `${it.product_name} × ${it.quantity}`)
-                                .join(", "),
-                              advancePaid: Number(po.advance_amount ?? 0),
-                              balanceDue: Number(po.balance_amount ?? po.total),
-                            })}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() => handleMarkWaSent(po)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold text-xs shadow-xs"
-                          >
-                            <Share2 className="w-3.5 h-3.5" />
-                            <span>Send Verified on WhatsApp</span>
-                          </a>
-                        )}
-                        {["booked", "ready"].includes(po.status) &&
-                          po.whatsapp_confirmed_sent_at &&
-                          !po.reminder_sent_at && (
+                          <>
                             <a
-                              href={buildT1ReminderWhatsAppUrl({
+                              href={buildVerifiedWhatsAppUrl({
                                 phone: po.customer_phone,
                                 customerName: po.customer_name,
                                 orderNo: po.order_no,
@@ -1618,16 +1309,59 @@ export default function PreordersPage() {
                                 itemsSummary: po.items
                                   .map((it) => `${it.product_name} × ${it.quantity}`)
                                   .join(", "),
+                                advancePaid: Number(po.advance_amount ?? 0),
                                 balanceDue: Number(po.balance_amount ?? po.total),
                               })}
                               target="_blank"
                               rel="noopener noreferrer"
-                              onClick={() => handleMarkT1Sent(po)}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-xs"
+                              onClick={() => handleMarkWaSent(po)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold text-xs shadow-xs"
                             >
                               <Share2 className="w-3.5 h-3.5" />
-                              <span>Send T-1 Day Reminder (17 Dec)</span>
+                              <span>Send Verified on WhatsApp</span>
                             </a>
+                            <button
+                              type="button"
+                              onClick={() => handleMarkWaSent(po)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-mahogany hover:bg-mahogany/90 text-parchment font-bold text-xs shadow-xs cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Done ✓</span>
+                            </button>
+                          </>
+                        )}
+                        {["booked", "ready"].includes(po.status) &&
+                          po.whatsapp_confirmed_sent_at &&
+                          !po.reminder_sent_at && (
+                            <>
+                              <a
+                                href={buildT1ReminderWhatsAppUrl({
+                                  phone: po.customer_phone,
+                                  customerName: po.customer_name,
+                                  orderNo: po.order_no,
+                                  pickupPin: po.pickup_code,
+                                  itemsSummary: po.items
+                                    .map((it) => `${it.product_name} × ${it.quantity}`)
+                                    .join(", "),
+                                  balanceDue: Number(po.balance_amount ?? po.total),
+                                })}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => handleMarkT1Sent(po)}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-xs"
+                              >
+                                <Share2 className="w-3.5 h-3.5" />
+                                <span>Send T-1 Day Reminder (17 Dec)</span>
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => handleMarkT1Sent(po)}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-mahogany hover:bg-mahogany/90 text-parchment font-bold text-xs shadow-xs cursor-pointer"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>Done ✓</span>
+                              </button>
+                            </>
                           )}
                         {["booked", "ready"].includes(po.status) && po.reminder_sent_at && (
                           <a

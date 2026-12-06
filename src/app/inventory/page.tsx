@@ -24,7 +24,11 @@ import {
   useUsbBarcodeScanner,
 } from "@/components/pos/BarcodeScanner";
 import { useAuth } from "@/lib/auth/auth-context";
-import { listProducts } from "@/lib/repositories/products";
+import {
+  adminSetReservedPickupStock,
+  adminTransferReservedToNormal,
+  listProducts,
+} from "@/lib/repositories/products";
 import {
   adjustStock,
   exportProductsToCsv,
@@ -62,6 +66,73 @@ export default function InventoryPage() {
   const [adjType, setAdjType] = useState<AdjustmentType>("restock");
   const [adjReason, setAdjReason] = useState("");
   const [adjSaving, setAdjSaving] = useState(false);
+  const [reservedBusyId, setReservedBusyId] = useState<string | null>(null);
+
+  const handleSetReservedStock = async (p: Product) => {
+    const current = Number(p.reserved_pickup_stock ?? 0);
+    const input = window.prompt(
+      `Set Reserved Pickup Stock for "${p.name}" (current: ${current}).\nThis stock is locked for pre-order pickups only and cannot be billed by team members:`,
+      String(current)
+    );
+    if (input === null) return;
+    const qty = parseInt(input.trim(), 10);
+    if (Number.isNaN(qty) || qty < 0) {
+      setToast({ type: "err", text: "Please enter a valid number (0 or more)." });
+      return;
+    }
+    setReservedBusyId(p.id);
+    setToast(null);
+    try {
+      await adminSetReservedPickupStock(p.id, qty);
+      setToast({
+        type: "ok",
+        text: `${p.name}: Reserved Pickup Stock set to ${qty}.`,
+      });
+      await loadAll();
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err instanceof Error ? err.message : "Failed to update reserved stock.",
+      });
+    } finally {
+      setReservedBusyId(null);
+    }
+  };
+
+  const handleTransferReserved = async (p: Product) => {
+    const current = Number(p.reserved_pickup_stock ?? 0);
+    if (current <= 0) return;
+    const input = window.prompt(
+      `Transfer how many units of "${p.name}" from Reserved Pickup Stock (${current} available) to Normal Sellable Stock?`,
+      "1"
+    );
+    if (input === null) return;
+    const qty = parseInt(input.trim(), 10);
+    if (Number.isNaN(qty) || qty <= 0 || qty > current) {
+      setToast({
+        type: "err",
+        text: `Enter a quantity between 1 and ${current}.`,
+      });
+      return;
+    }
+    setReservedBusyId(p.id);
+    setToast(null);
+    try {
+      await adminTransferReservedToNormal(p.id, qty);
+      setToast({
+        type: "ok",
+        text: `Transferred ${qty} × "${p.name}" from Reserved Pickup → Normal Stock.`,
+      });
+      await loadAll();
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err instanceof Error ? err.message : "Failed to transfer reserved stock.",
+      });
+    } finally {
+      setReservedBusyId(null);
+    }
+  };
 
   // Physical Stock Count Mode state: productId -> physically counted qty
   const [countedMap, setCountedMap] = useState<Record<string, number>>({});
@@ -501,6 +572,32 @@ export default function InventoryPage() {
                               <span>Remove</span>
                             </button>
                           </>
+                        )}
+
+                        {isAdmin && p.brand_id === "marcelinos" && (
+                          <div className="flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-300">
+                            <span className="text-xs font-extrabold text-amber-950">
+                              Reserved Pickup: {Number(p.reserved_pickup_stock ?? 0)}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={reservedBusyId === p.id}
+                              onClick={() => handleSetReservedStock(p)}
+                              className="px-2 py-1 rounded-lg bg-amber-700 hover:bg-amber-800 text-white font-bold text-[11px] cursor-pointer disabled:opacity-50"
+                            >
+                              Set Reserved
+                            </button>
+                            {Number(p.reserved_pickup_stock ?? 0) > 0 && (
+                              <button
+                                type="button"
+                                disabled={reservedBusyId === p.id}
+                                onClick={() => handleTransferReserved(p)}
+                                className="px-2 py-1 rounded-lg bg-pine hover:bg-pine/90 text-white font-bold text-[11px] cursor-pointer disabled:opacity-50"
+                              >
+                                Transfer → Normal
+                              </button>
+                            )}
+                          </div>
                         )}
 
                         {isAdmin && (

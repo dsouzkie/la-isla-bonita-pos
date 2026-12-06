@@ -462,3 +462,42 @@ export async function setProductArchived(
   if (error) throw new Error(error.message);
   return data as Product;
 }
+
+export async function adminSetReservedPickupStock(
+  productId: string,
+  qty: number
+): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const supabase = getSupabaseBrowserClient()!;
+  const { error } = await supabase.rpc("admin_set_reserved_pickup_stock", {
+    p_product_id: productId,
+    p_qty: Math.max(0, Math.floor(qty)),
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function adminTransferReservedToNormal(
+  productId: string,
+  qty: number
+): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const supabase = getSupabaseBrowserClient()!;
+  const { error } = await supabase.rpc("admin_transfer_reserved_to_normal", {
+    p_product_id: productId,
+    p_qty: Math.max(1, Math.floor(qty)),
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function adminToggleFastPickup(
+  productId: string,
+  enabled: boolean
+): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const supabase = getSupabaseBrowserClient()!;
+  const { error } = await supabase.rpc("admin_toggle_fast_pickup", {
+    p_product_id: productId,
+    p_enabled: enabled,
+  });
+  if (error) throw new Error(error.message);
+}

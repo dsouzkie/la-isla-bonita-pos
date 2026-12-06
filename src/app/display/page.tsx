@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import QRCode from "qrcode";
 import {
   CheckCircle2,
   Maximize2,
@@ -13,7 +12,9 @@ import {
   Smartphone,
   Banknote,
   Wifi,
+  Loader2,
 } from "lucide-react";
+import { CroppedRazorpayQr } from "@/components/pos/UpiQrCard";
 import { useAuth } from "@/lib/auth/auth-context";
 import {
   clearHostDisplaySession,
@@ -23,16 +24,11 @@ import {
   type DisplaySession,
   type DisplayStatePayload,
 } from "@/lib/realtime/display";
-import { getActiveUpiAccount } from "@/lib/repositories/upi";
-import { DEFAULT_SETTINGS, getSettings } from "@/lib/repositories/settings";
 import {
   getSupabaseBrowserClient,
   isSupabaseConfigured,
 } from "@/lib/supabase/client";
-import { buildUpiUri } from "@/lib/discounts";
-import { isValidVpa } from "@/lib/totals";
 import { formatINR } from "@/lib/sku";
-import type { StallSettings, UpiAccount } from "@/types/database";
 
 export default function CustomerDisplayPage() {
   const { user, loading: authLoading } = useAuth();
@@ -44,9 +40,6 @@ export default function CustomerDisplayPage() {
     status: "idle",
     updatedAt: new Date().toISOString(),
   });
-  const [activeUpi, setActiveUpi] = useState<UpiAccount | null>(null);
-  const [settings, setSettings] = useState<StallSettings>(DEFAULT_SETTINGS);
-  const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [editingLabel, setEditingLabel] = useState(false);
   const [labelDraft, setLabelDraft] = useState("Counter 1");
@@ -57,17 +50,6 @@ export default function CustomerDisplayPage() {
       router.replace("/login");
     }
   }, [authLoading, user, router]);
-
-  // Load active UPI + settings
-  const refreshUpiAndSettings = useCallback(async () => {
-    try {
-      const [upi, s] = await Promise.all([getActiveUpiAccount(), getSettings()]);
-      setActiveUpi(upi);
-      setSettings(s);
-    } catch {
-      // ignore transient network errors
-    }
-  }, []);
 
   // Init display session
   const initSession = useCallback(async (forceNew = false) => {
@@ -91,8 +73,7 @@ export default function CustomerDisplayPage() {
   useEffect(() => {
     if (!user) return;
     initSession(false);
-    refreshUpiAndSettings();
-  }, [user, initSession, refreshUpiAndSettings]);
+  }, [user, initSession]);
 
   // Subscribe to Realtime Broadcast + DB changes + 2s fallback poll + live UPI account switches
   useEffect(() => {
@@ -152,13 +133,6 @@ export default function CustomerDisplayPage() {
           }
         }
       )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "upi_accounts" },
-        () => {
-          refreshUpiAndSettings();
-        }
-      )
       .subscribe();
 
     // 3. 2-second fallback poll in case laptop woke from sleep
@@ -169,12 +143,6 @@ export default function CustomerDisplayPage() {
           latest.updatedAt !== prev.updatedAt ? latest : prev
         );
       }
-      // Also keep active UPI fresh in case of realtime drop
-      const upi = await getActiveUpiAccount();
-      setActiveUpi((prev) => {
-        if (prev?.id === upi?.id && prev?.vpa === upi?.vpa) return prev;
-        return upi;
-      });
     }, 2000);
 
     return () => {
@@ -182,7 +150,7 @@ export default function CustomerDisplayPage() {
       supabase.removeChannel(broadcastChannel);
       supabase.removeChannel(dbChannel);
     };
-  }, [session, refreshUpiAndSettings]);
+  }, [session]);
 
   // Auto-return to idle logo 6 seconds after payment_done
   useEffect(() => {
@@ -196,12 +164,6 @@ export default function CustomerDisplayPage() {
     return () => window.clearTimeout(t);
   }, [displayState.status, displayState.updatedAt]);
 
-  // Effective UPI details (auto-updates live when activeUpi changes!)
-  const effectiveVpa = activeUpi?.vpa || settings.upi_vpa || "";
-  const effectivePayee =
-    activeUpi?.payee_name || settings.upi_payee_name || "La Isla Bonita";
-  const hasValidUpi = isValidVpa(effectiveVpa);
-
   const upiAmount =
     displayState.status === "order_confirmed"
       ? Number(displayState.upiAmount ?? 0)
@@ -211,55 +173,7 @@ export default function CustomerDisplayPage() {
     displayState.status === "order_confirmed" &&
     (displayState.paymentMode === "UPI" ||
       displayState.paymentMode === "Split") &&
-    upiAmount > 0 &&
-    (Boolean(displayState.qrImageUrl) || hasValidUpi);
-
-  // Regenerate custom UPI QR whenever amount, ref, OR activeUpi changes (unless Razorpay Dynamic QR is provided!)
-  useEffect(() => {
-    if (!showUpiQr) {
-      setQrDataUrl("");
-      return;
-    }
-    if (displayState.qrImageUrl) {
-      setQrDataUrl(displayState.qrImageUrl);
-      return;
-    }
-
-    const uri = buildUpiUri({
-      vpa: effectiveVpa,
-      payeeName: effectivePayee,
-      amount: upiAmount,
-      ref: displayState.paymentRef || "LIB",
-    });
-
-    let active = true;
-    QRCode.toDataURL(uri, {
-      width: 420,
-      margin: 2,
-      errorCorrectionLevel: "M",
-      color: {
-        dark: "#111111",
-        light: "#FFFFFF",
-      },
-    })
-      .then((url) => {
-        if (active) setQrDataUrl(url);
-      })
-      .catch(() => {
-        if (active) setQrDataUrl("");
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [
-    showUpiQr,
-    effectiveVpa,
-    effectivePayee,
-    upiAmount,
-    displayState.paymentRef,
-    displayState.qrImageUrl,
-  ]);
+    upiAmount > 0;
 
   const toggleFullscreen = async () => {
     try {
@@ -488,46 +402,28 @@ export default function CustomerDisplayPage() {
             </div>
           </div>
 
-          {/* Right: Custom Live UPI QR (auto-updates if UPI account is switched!) */}
+          {/* Right: Pure Large Cropped Razorpay QR Only (No fallback flash, no extra names/logos) */}
           {showUpiQr ? (
-            <div className="lg:w-[440px] xl:w-[480px] bg-mahogany text-parchment rounded-3xl shadow-2xl p-7 sm:p-9 flex flex-col items-center justify-center text-center space-y-5">
+            <div className="lg:w-[460px] xl:w-[520px] bg-mahogany text-parchment rounded-3xl shadow-2xl p-7 sm:p-9 flex flex-col items-center justify-center text-center space-y-5">
               <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/15 text-gold text-xs font-bold uppercase tracking-widest">
                 <Smartphone className="w-4 h-4" />
                 <span>Scan &amp; Pay with any UPI App</span>
               </div>
 
-              <div className="bg-white p-4 rounded-3xl shadow-xl">
-                {qrDataUrl ? (
-                  <img
-                    src={qrDataUrl}
-                    alt={`UPI QR for ${formatINR(upiAmount)}`}
-                    className="w-72 h-72 sm:w-80 sm:h-80 object-contain"
-                  />
-                ) : (
-                  <div className="w-72 h-72 sm:w-80 sm:h-80 flex items-center justify-center text-espresso/60 text-sm">
-                    Generating QR…
-                  </div>
-                )}
-              </div>
+              {displayState.qrImageUrl ? (
+                <CroppedRazorpayQr
+                  imageUrl={displayState.qrImageUrl}
+                  alt={`UPI QR for ${formatINR(upiAmount)}`}
+                  className="w-80 h-80 sm:w-96 sm:h-96 shadow-2xl border-4 border-white"
+                />
+              ) : (
+                <div className="w-80 h-80 sm:w-96 sm:h-96 rounded-3xl bg-white flex flex-col items-center justify-center gap-3 text-espresso/70 shadow-xl">
+                  <Loader2 className="w-10 h-10 animate-spin text-mahogany" />
+                  <span className="text-sm font-bold">Generating Payment QR…</span>
+                </div>
+              )}
 
-              <div className="space-y-1">
-                <p className="font-serif text-xl font-bold text-white">
-                  {effectivePayee}
-                </p>
-                <p className="font-mono text-sm text-gold/95 break-all">
-                  {effectiveVpa}
-                </p>
-                {activeUpi?.label && (
-                  <p className="text-xs text-parchment/70">
-                    {activeUpi.label}
-                    {displayState.paymentRef
-                      ? ` · Ref ${displayState.paymentRef}`
-                      : ""}
-                  </p>
-                )}
-              </div>
-
-              <p className="text-xs text-parchment/75">
+              <p className="text-sm font-semibold text-parchment/85">
                 GPay · PhonePe · Paytm · BHIM · Any UPI App
               </p>
             </div>

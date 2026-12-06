@@ -212,14 +212,12 @@ export default function QuickPayPage() {
           </div>
         </div>
 
-        {/* Live High-Contrast Dynamic UPI QR */}
+        {/* Live Pure Cropped Razorpay UPI QR (Auto-Verifies!) */}
         {amount > 0 && (
           <UpiQrCard
-            vpa={effectiveVpa}
-            payeeName={effectivePayee}
-            accountLabel={activeUpi?.label}
             amount={amount}
             reference={refId}
+            onRazorpayPaid={() => handleConfirm("UPI")}
           />
         )}
 
@@ -230,9 +228,9 @@ export default function QuickPayPage() {
         )}
 
         {lastLogged && (
-          <div className="p-4 rounded-2xl bg-pine/12 border border-pine/30 text-pine flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 text-sm font-bold">
-              <Sparkles className="w-5 h-5 shrink-0" />
+          <div className="p-4 rounded-2xl bg-pine text-white flex items-center justify-between gap-2 shadow-md">
+            <div className="flex items-center gap-2.5 text-sm font-extrabold">
+              <Sparkles className="w-5 h-5 shrink-0 text-gold" />
               <span>
                 Recorded {formatINR(lastLogged.final_total)} (
                 {lastLogged.payment_mode}) · {lastLogged.invoice_number}
@@ -241,37 +239,24 @@ export default function QuickPayPage() {
           </div>
         )}
 
-        {/* Confirm Payment Buttons */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <button
-            type="button"
-            disabled={submitting || amount <= 0}
-            onClick={() => handleConfirm("UPI")}
-            className="sm:col-span-2 py-4 px-5 rounded-2xl bg-pine hover:bg-pine/90 text-white font-extrabold text-base shadow-lg disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
-          >
-            <CheckCircle2 className="w-5 h-5" />
-            <Smartphone className="w-4 h-4" />
-            <span>
-              {submitting
-                ? "Recording…"
-                : `UPI Payment Received · ${formatINR(amount)}`}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            disabled={submitting || amount <= 0}
-            onClick={() => handleConfirm("Cash")}
-            className="py-4 px-4 rounded-2xl bg-mahogany hover:bg-mahogany-dark text-parchment font-bold text-sm shadow-md disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
-          >
-            <Banknote className="w-5 h-5" />
-            <span>Cash Received</span>
-          </button>
-        </div>
+        {/* Cash Button Only (UPI auto-verifies via Razorpay QR above) */}
+        <button
+          type="button"
+          disabled={submitting || amount <= 0}
+          onClick={() => handleConfirm("Cash")}
+          className="w-full py-4 px-5 rounded-2xl bg-mahogany hover:bg-mahogany-dark text-parchment font-extrabold text-base shadow-md disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
+        >
+          <Banknote className="w-5 h-5" />
+          <span>
+            {submitting
+              ? "Recording…"
+              : `Payment Received (Cash) · ${formatINR(amount)}`}
+          </span>
+        </button>
 
         <p className="text-xs text-center text-espresso/60 flex items-center justify-center gap-1.5">
           <Info className="w-3.5 h-3.5" />
-          Works completely offline — only needs your UPI ID and amount.
+          UPI auto-verifies automatically on scan · Use button above for Cash only.
         </p>
       </div>
     </AppShell>

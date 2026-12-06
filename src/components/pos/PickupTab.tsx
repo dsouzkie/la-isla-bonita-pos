@@ -231,7 +231,9 @@ export function PickupTab({
       paymentMode === "UPI"
         ? balanceDue
         : paymentMode === "Split"
-          ? splitUpiAmt
+          ? splitUpiTicked
+            ? 0
+            : splitUpiAmt
           : 0;
     const cashAmt =
       paymentMode === "Cash"
@@ -274,6 +276,7 @@ export function PickupTab({
     paymentMode,
     splitUpiAmt,
     splitCashAmt,
+    splitUpiTicked,
     paymentRef,
     liveQrImageUrl,
   ]);
@@ -605,9 +608,6 @@ export function PickupTab({
 
         {paymentMode === "UPI" && balanceDue > 0 && (
           <UpiQrCard
-            vpa={effectiveVpa}
-            payeeName={effectivePayee}
-            accountLabel={activeUpi?.label}
             amount={balanceDue}
             reference={paymentRef}
             customerName={selected.customer_name}
@@ -620,63 +620,79 @@ export function PickupTab({
 
         {paymentMode === "Split" && (
           <div className="space-y-3">
-            <div className="bg-white rounded-2xl border border-border-warm p-4 space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-mahogany mb-1">
-                    UPI (₹)
-                  </label>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    value={splitUpiInput}
-                    onChange={(e) => {
-                      setSplitUpiInput(e.target.value);
-                      setSplitUpiTicked(false);
-                    }}
-                    className="w-full px-3 py-2.5 rounded-xl bg-parchment border border-border-warm font-bold"
-                  />
+            {!splitUpiTicked ? (
+              <>
+                <div className="bg-white rounded-2xl border border-border-warm p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-bold text-mahogany">
+                      Step 1 of 2 · Collect UPI First
+                    </span>
+                    <span className="text-base font-extrabold text-cranberry">
+                      Balance {formatINR(balanceDue)}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-mahogany mb-1">
+                        UPI (₹)
+                      </label>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        value={splitUpiInput}
+                        onChange={(e) => {
+                          setSplitUpiInput(e.target.value);
+                          setSplitUpiTicked(false);
+                          setSplitCashTicked(false);
+                        }}
+                        className="w-full px-3 py-2.5 rounded-xl bg-parchment border border-border-warm font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-mahogany mb-1">
+                        Remaining Cash (₹)
+                      </label>
+                      <div className="px-3 py-2.5 rounded-xl bg-parchment-deep font-extrabold">
+                        {formatINR(splitCashAmt)}
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-mahogany mb-1">
-                    Cash (₹)
-                  </label>
-                  <div className="px-3 py-2.5 rounded-xl bg-parchment-deep font-extrabold">
+                {splitUpiAmt >= 1 && (
+                  <UpiQrCard
+                    amount={splitUpiAmt}
+                    reference={paymentRef}
+                    customerName={selected.customer_name}
+                    onQrReady={setLiveQrImageUrl}
+                    onRazorpayPaid={() => {
+                      setSplitUpiTicked(true);
+                      setSplitCashTicked(true);
+                    }}
+                  />
+                )}
+              </>
+            ) : (
+              <div className="bg-white rounded-3xl border-2 border-pine/40 p-5 space-y-4 shadow-sm">
+                <div className="p-3.5 rounded-2xl bg-pine/12 border border-pine/30 flex items-center gap-2.5 text-pine">
+                  <CheckCircle2 className="w-6 h-6 shrink-0" />
+                  <div>
+                    <div className="font-extrabold text-sm">
+                      Step 1 Complete · UPI {formatINR(splitUpiAmt)} Verified!
+                    </div>
+                    <div className="text-xs opacity-85">
+                      Now collect the remaining cash below to complete pickup.
+                    </div>
+                  </div>
+                </div>
+                <div className="text-center py-2 space-y-1">
+                  <div className="text-xs font-bold uppercase tracking-wider text-espresso/60">
+                    Step 2 of 2 · Collect Remaining Cash
+                  </div>
+                  <div className="text-4xl font-extrabold text-cranberry">
                     {formatINR(splitCashAmt)}
                   </div>
                 </div>
               </div>
-              <label className="flex items-center gap-2 text-sm font-semibold">
-                <input
-                  type="checkbox"
-                  checked={splitUpiTicked}
-                  onChange={(e) => setSplitUpiTicked(e.target.checked)}
-                  className="w-5 h-5 accent-pine"
-                />
-                <span>UPI {formatINR(splitUpiAmt)} received</span>
-              </label>
-              <label className="flex items-center gap-2 text-sm font-semibold">
-                <input
-                  type="checkbox"
-                  checked={splitCashTicked}
-                  onChange={(e) => setSplitCashTicked(e.target.checked)}
-                  className="w-5 h-5 accent-pine"
-                />
-                <span>Cash {formatINR(splitCashAmt)} received</span>
-              </label>
-            </div>
-            {splitUpiAmt >= 1 && (
-              <UpiQrCard
-                vpa={effectiveVpa}
-                payeeName={effectivePayee}
-                accountLabel={activeUpi?.label}
-                amount={splitUpiAmt}
-                reference={paymentRef}
-                customerName={selected.customer_name}
-                compact
-                onQrReady={setLiveQrImageUrl}
-                onRazorpayPaid={() => setSplitUpiTicked(true)}
-              />
             )}
           </div>
         )}
@@ -684,25 +700,30 @@ export function PickupTab({
         <div className="flex items-start gap-2 p-3 rounded-xl bg-pine/10 border border-pine/25 text-pine text-xs">
           <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
           <span>
-            Stock is deducted <strong>only</strong> after you tap{" "}
-            <strong>Payment Done</strong>. Going back leaves the pre-order
-            untouched.
+            Stock is deducted <strong>automatically</strong> once payment is
+            verified. Going back leaves the pre-order untouched.
           </span>
         </div>
 
-        <button
-          type="button"
-          disabled={submitting}
-          onClick={handleConfirmPickupPayment}
-          className="w-full py-4 rounded-2xl bg-pine hover:bg-pine/90 text-white font-extrabold text-base shadow-xl disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
-        >
-          <CheckCircle2 className="w-5 h-5" />
-          <span>
-            {submitting
-              ? "Confirming Pickup…"
-              : `Payment Done (${paymentMode}) · ${formatINR(balanceDue)}`}
-          </span>
-        </button>
+        {(paymentMode === "Cash" ||
+          balanceDue <= 0 ||
+          (paymentMode === "Split" && splitUpiTicked)) && (
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={handleConfirmPickupPayment}
+            className="w-full py-4 rounded-2xl bg-pine hover:bg-pine/90 text-white font-extrabold text-base shadow-xl disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
+          >
+            <CheckCircle2 className="w-5 h-5" />
+            <span>
+              {submitting
+                ? "Confirming Pickup…"
+                : paymentMode === "Split"
+                  ? `Payment Received (Cash ${formatINR(splitCashAmt)}) · Complete Pickup`
+                  : `Payment Received (Cash) · ${formatINR(balanceDue)}`}
+            </span>
+          </button>
+        )}
 
         <button
           type="button"
