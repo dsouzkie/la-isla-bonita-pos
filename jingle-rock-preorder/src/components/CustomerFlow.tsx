@@ -230,7 +230,6 @@ export function CustomerFlow({
   const [upiTxnId, setUpiTxnId] = useState("");
   const [screenshotPreview, setScreenshotPreview] = useState<string>("");
   const [screenshotMime, setScreenshotMime] = useState<string>("image/jpeg");
-  const [pickupAgreed, setPickupAgreed] = useState(false);
   const [showManualUpi, setShowManualUpi] = useState(false);
   const [rzpLoading, setRzpLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -356,7 +355,7 @@ export function CustomerFlow({
   };
 
   const handleRazorpayPay = async () => {
-    if (!pickupAgreed || rzpLoading || submitting) return;
+    if (rzpLoading || submitting) return;
     setRzpLoading(true);
     setSubmitError(null);
     try {
@@ -479,7 +478,7 @@ export function CustomerFlow({
   };
 
   const handleSubmitOrder = async () => {
-    if (!screenshotPreview || !pickupAgreed || submitting) return;
+    if (!screenshotPreview || submitting) return;
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -1166,21 +1165,13 @@ export function CustomerFlow({
               </p>
             </div>
 
-            {/* Pickup Agreement Checkbox (Required for both Instant Razorpay & Manual UPI) */}
-            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-cream dark:bg-white/5 border border-border-warm dark:border-white/15 text-xs sm:text-sm cursor-pointer">
-              <input
-                type="checkbox"
-                checked={pickupAgreed}
-                onChange={(e) => setPickupAgreed(e.target.checked)}
-                className="mt-0.5 w-5 h-5 accent-wine shrink-0"
-              />
-              <span>
-                I agree to pick up my order from the stall on{" "}
-                <strong>18 December</strong> at <strong>{config.event_name}</strong>{" "}
-                ({config.event_location}) and pay the remaining balance of{" "}
-                <strong>{formatINR(pricing.balance)}</strong> at pickup.
-              </span>
-            </label>
+            {/* Pickup Information Notice */}
+            <div className="p-3 rounded-xl bg-cream dark:bg-white/5 border border-border-warm dark:border-white/15 text-xs sm:text-sm leading-relaxed">
+              By paying, you agree to pick up your order from the stall on{" "}
+              <strong>18 December</strong> at <strong>{config.event_name}</strong>{" "}
+              ({config.event_location}) and pay the remaining balance of{" "}
+              <strong>{formatINR(pricing.balance)}</strong> at pickup. All pre-orders are final (no cancellations or refunds).
+            </div>
 
             {submitError && (
               <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-bold">
@@ -1188,12 +1179,12 @@ export function CustomerFlow({
               </div>
             )}
 
-            {/* Primary Option: Instant 1-Tap Razorpay Checkout (Auto-Verified!) */}
+            {/* Razorpay Checkout */}
             <div className="p-4 rounded-2xl bg-gradient-to-br from-mahogany to-wine text-cream space-y-3 shadow-md">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <div className="text-[10px] uppercase tracking-[0.16em] text-gold font-extrabold">
-                    Recommended · Instant Confirmation
+                  <div className="text-[11px] uppercase tracking-[0.14em] text-gold font-extrabold">
+                    Pay {formatINR(pricing.advance)} Here
                   </div>
                   <div className="text-sm font-bold">
                     Pay with GPay, PhonePe, Paytm, UPI or Cards
@@ -1205,7 +1196,7 @@ export function CustomerFlow({
               </div>
               <button
                 type="button"
-                disabled={!pickupAgreed || rzpLoading || submitting}
+                disabled={rzpLoading || submitting}
                 onClick={handleRazorpayPay}
                 className="w-full py-3.5 min-h-[50px] rounded-xl bg-gold hover:bg-amber-400 text-espresso font-extrabold text-sm sm:text-base shadow-md disabled:opacity-45 cursor-pointer"
               >
@@ -1213,10 +1204,10 @@ export function CustomerFlow({
                   ? "Confirming Your Order…"
                   : rzpLoading
                     ? "Opening Razorpay…"
-                    : `⚡ Pay ${formatINR(pricing.advance)} Instantly`}
+                    : `Click Here to Pay ${formatINR(pricing.advance)}`}
               </button>
               <p className="text-[11px] text-cream/85 text-center">
-                No screenshot needed · Instant 4-digit Pickup PIN &amp; confirmed email
+                Instant 4-digit Pickup PIN &amp; confirmed order on payment
               </p>
             </div>
           </div>

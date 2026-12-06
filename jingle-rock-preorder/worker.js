@@ -43,8 +43,8 @@ function timingSafeEqual(a, b) {
 }
 
 async function handleCreateOrder(request, env) {
-  const keyId = env.RAZORPAY_KEY_ID || "";
-  const keySecret = env.RAZORPAY_KEY_SECRET || "";
+  const keyId = String(env.RAZORPAY_KEY_ID || "").trim();
+  const keySecret = String(env.RAZORPAY_KEY_SECRET || "").trim();
   if (!keyId || !keySecret) {
     return json(
       { error: "Razorpay keys are not configured on Cloudflare Worker yet." },
@@ -145,7 +145,7 @@ async function handleCreateOrder(request, env) {
 }
 
 async function handleVerifyPayment(request, env, ctx) {
-  const keySecret = env.RAZORPAY_KEY_SECRET || "";
+  const keySecret = String(env.RAZORPAY_KEY_SECRET || "").trim();
   if (!keySecret) {
     return json({ error: "Razorpay secret not configured." }, 503);
   }
