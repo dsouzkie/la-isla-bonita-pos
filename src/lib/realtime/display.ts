@@ -22,6 +22,7 @@ export interface DisplayStatePayload {
   cashAmount?: number;
   paymentMode?: PaymentMode;
   paymentRef?: string;
+  qrImageUrl?: string | null;
   invoiceNumber?: string;
   updatedAt: string;
 }

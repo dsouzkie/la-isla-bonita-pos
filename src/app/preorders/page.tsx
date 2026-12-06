@@ -26,10 +26,12 @@ import { useIsLaptop } from "@/lib/use-device";
 import { listProducts } from "@/lib/repositories/products";
 import {
   adminApprovePreorder,
+  adminCreateBulkPreorder,
   adminListPreorders,
   adminRejectPreorder,
-  createStaffPreorder,
   findPreorders,
+  markPreorderT1Sent,
+  markPreorderWhatsAppSent,
   sendPreorderVerifiedEmail,
   updatePreorderStatus,
   type AdminPreorderRecord,
@@ -38,9 +40,48 @@ import {
 import { formatINR } from "@/lib/sku";
 import type { Product } from "@/types/database";
 
-type ViewTab = "verify" | "today" | "tomorrow" | "active" | "closed" | "bake";
+type ViewTab =
+  | "verify"
+  | "wa_pending"
+  | "wa_confirmed"
+  | "t1_sent"
+  | "bulk"
+  | "bake"
+  | "closed";
 
 const EVENT_MAPS_URL = "https://maps.app.goo.gl/6bUSPSguM8XtSvRW7";
+
+function buildT1ReminderWhatsAppUrl(params: {
+  phone: string;
+  customerName: string;
+  orderNo: string;
+  pickupPin: string;
+  itemsSummary: string;
+  balanceDue: number;
+}): string {
+  const digits = params.phone.replace(/\D/g, "").slice(-10);
+  const msg = [
+    `Hi ${params.customerName}! 🎄✨`,
+    ``,
+    `Friendly reminder to pick up your *Marcelino's Festive Cakes by La Isla Bonita* order *TOMORROW (18 December 2026)*! 🍰`,
+    ``,
+    `🔑 *Your 4-Digit Pickup PIN:* *${params.pickupPin}*`,
+    `🧾 *Order ID:* ${params.orderNo}`,
+    `🍰 *Items:* ${params.itemsSummary}`,
+    `💳 *Balance Due at Pickup:* *${formatINR(params.balanceDue)}*`,
+    ``,
+    `📍 *Pickup Details:*`,
+    `• Stall: *La Isla Bonita Stall*`,
+    `• Event: *Jingle Rock 2026*`,
+    `• Venue: *St. John's Medical College and Hospital*`,
+    `• Google Maps: ${EVENT_MAPS_URL}`,
+    ``,
+    `Just tell us your 4-digit PIN at our stall tomorrow!`,
+    `See you soon & Merry Christmas! 🎅✨`,
+    `— La Isla Bonita (+91 7829000325)`,
+  ].join("\n");
+  return `https://wa.me/91${digits}?text=${encodeURIComponent(msg)}`;
+}
 
 function buildVerifiedWhatsAppUrl(params: {
   phone: string;
@@ -103,7 +144,7 @@ export default function PreordersPage() {
   const [pendingApprovals, setPendingApprovals] = useState<AdminPreorderRecord[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<ViewTab>("active");
+  const [tab, setTab] = useState<ViewTab>("wa_pending");
   const [didAutoSelectVerify, setDidAutoSelectVerify] = useState(false);
   const [search, setSearch] = useState("");
   const [busyVerifyId, setBusyVerifyId] = useState<string | null>(null);
@@ -116,14 +157,16 @@ export default function PreordersPage() {
     null
   );
 
-  // Create Staff Pre-order Modal (laptop only)
+  // Create Bulk / Special Order Modal (phone & laptop!)
   const [createOpen, setCreateOpen] = useState(false);
   const [cName, setCName] = useState("");
   const [cPhone, setCPhone] = useState("");
   const [cEmail, setCEmail] = useState("");
-  const [cDate, setCDate] = useState(() => isoDateOffset(1));
-  const [cSlot, setCSlot] = useState("11:00-13:00");
-  const [cMsg, setCMsg] = useState("");
+  const [cAddress, setCAddress] = useState("");
+  const [cDate, setCDate] = useState("2026-12-18");
+  const [cDiscPct, setCDiscPct] = useState("10");
+  const [cAdvancePaid, setCAdvancePaid] = useState("");
+  const [cPaymentNote, setCPaymentNote] = useState("Direct UPI / Cash (Verified by Admin)");
   const [cNotes, setCNotes] = useState("");
   const [cItems, setCItems] = useState<{ product_id: string; quantity: number }[]>(
     []
@@ -213,22 +256,93 @@ export default function PreordersPage() {
   );
 
   const todayStr = isoDateOffset(0);
-  const tomorrowStr = isoDateOffset(1);
+
+  const waCounts = useMemo(() => {
+    let pending = 0;
+    let confirmed = 0;
+    let t1Sent = 0;
+    let bulk = 0;
+    for (const o of orders) {
+      if (!["booked", "ready"].includes(o.status)) continue;
+      if (o.is_bulk_order || o.delivery_address) bulk++;
+      if (!o.whatsapp_confirmed_sent_at) pending++;
+      else if (!o.reminder_sent_at) confirmed++;
+      else t1Sent++;
+    }
+    return { pending, confirmed, t1Sent, bulk };
+  }, [orders]);
+
+  const handleMarkWaSent = async (po: PreorderRecord) => {
+    try {
+      await markPreorderWhatsAppSent(po.id);
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === po.id
+            ? { ...o, whatsapp_confirmed_sent_at: new Date().toISOString() }
+            : o
+        )
+      );
+      setToast({
+        type: "ok",
+        text: `${po.order_no} moved to "WA Confirmed / T-1 Reminder"!`,
+      });
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err instanceof Error ? err.message : "Could not update WhatsApp status.",
+      });
+    }
+  };
+
+  const handleMarkT1Sent = async (po: PreorderRecord) => {
+    try {
+      await markPreorderT1Sent(po.id);
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === po.id
+            ? {
+                ...o,
+                whatsapp_confirmed_sent_at:
+                  o.whatsapp_confirmed_sent_at || new Date().toISOString(),
+                reminder_sent_at: new Date().toISOString(),
+              }
+            : o
+        )
+      );
+      setToast({
+        type: "ok",
+        text: `${po.order_no} moved to "Final Pickup (T-1 Sent)"!`,
+      });
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err instanceof Error ? err.message : "Could not update T-1 reminder status.",
+      });
+    }
+  };
 
   const filteredOrders = useMemo(() => {
     const q = search.trim().toLowerCase();
     return orders.filter((o) => {
-      if (tab === "today") {
-        if (o.pickup_date !== todayStr || !["booked", "ready"].includes(o.status))
+      if (tab === "wa_pending") {
+        if (!["booked", "ready"].includes(o.status) || o.whatsapp_confirmed_sent_at)
           return false;
-      } else if (tab === "tomorrow") {
+      } else if (tab === "wa_confirmed") {
         if (
-          o.pickup_date !== tomorrowStr ||
-          !["booked", "ready"].includes(o.status)
+          !["booked", "ready"].includes(o.status) ||
+          !o.whatsapp_confirmed_sent_at ||
+          o.reminder_sent_at
         )
           return false;
-      } else if (tab === "active") {
-        if (!["booked", "ready"].includes(o.status)) return false;
+      } else if (tab === "t1_sent") {
+        if (!["booked", "ready"].includes(o.status) || !o.reminder_sent_at)
+          return false;
+      } else if (tab === "bulk") {
+        if (
+          !["booked", "ready"].includes(o.status) ||
+          (!o.is_bulk_order && !o.delivery_address)
+        )
+          return false;
       } else if (tab === "closed") {
         if (["booked", "ready"].includes(o.status)) return false;
       }
@@ -241,7 +355,7 @@ export default function PreordersPage() {
         o.customer_phone.includes(q)
       );
     });
-  }, [orders, tab, search, todayStr, tomorrowStr]);
+  }, [orders, tab, search]);
 
   // Production / Bake Sheet grouped by pickup_date -> product
   const bakeSheet = useMemo(() => {
@@ -337,40 +451,69 @@ export default function PreordersPage() {
     }
   };
 
+  const bulkDraftSubtotal = useMemo(() => {
+    return cItems.reduce((sum, row) => {
+      const prod = products.find((p) => p.id === row.product_id);
+      return sum + (prod ? Number(prod.selling_price) * row.quantity : 0);
+    }, 0);
+  }, [cItems, products]);
+
+  const bulkDraftDiscPct = Math.max(
+    0,
+    Math.min(100, parseFloat(cDiscPct || "0") || 0)
+  );
+  const bulkDraftTotal = Math.max(
+    0,
+    Math.round(bulkDraftSubtotal * (1 - bulkDraftDiscPct / 100) * 100) / 100
+  );
+  const bulkDraftAdvance = Math.min(
+    bulkDraftTotal,
+    Math.max(0, parseFloat(cAdvancePaid || "0") || 0)
+  );
+  const bulkDraftBalance = Math.max(
+    0,
+    Math.round((bulkDraftTotal - bulkDraftAdvance) * 100) / 100
+  );
+
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreateErr(null);
     if (cItems.length === 0) {
-      setCreateErr("Add at least one Marcelino's product.");
+      setCreateErr("Add at least one product.");
       return;
     }
     setSaving(true);
     try {
-      const res = await createStaffPreorder({
+      const res = await adminCreateBulkPreorder({
         items: cItems,
         customer_name: cName,
         customer_phone: cPhone,
         customer_email: cEmail || undefined,
+        delivery_address: cAddress || undefined,
         pickup_date: cDate,
-        pickup_slot: cSlot,
-        message_on_cake: cMsg || undefined,
+        discount_percent: bulkDraftDiscPct,
+        advance_paid: bulkDraftAdvance,
+        payment_note: cPaymentNote || "Direct Payment (Verified by Admin)",
         notes: cNotes || undefined,
+        is_bulk: true,
       });
       setCreateOpen(false);
       setCName("");
       setCPhone("");
       setCEmail("");
-      setCMsg("");
+      setCAddress("");
+      setCDiscPct("10");
+      setCAdvancePaid("");
       setCNotes("");
       setCItems([]);
       setToast({
         type: "ok",
-        text: `Created pre-order ${res.order_no} (Code: ${res.pickup_code}) · Pay ${formatINR(res.total)} at pickup.`,
+        text: `Created verified order ${res.order_no} (PIN ${res.pickup_code}) · Advance ${formatINR(res.advance_amount)} · Balance ${formatINR(res.balance_amount)}`,
       });
       await loadAll();
     } catch (err) {
       setCreateErr(
-        err instanceof Error ? err.message : "Could not create pre-order."
+        err instanceof Error ? err.message : "Could not create bulk/special order."
       );
     } finally {
       setSaving(false);
@@ -403,7 +546,7 @@ export default function PreordersPage() {
                 <span>Bake Sheet PDF</span>
               </button>
             )}
-            {isLaptop && (
+            {(isAdmin || isLaptop) && (
               <button
                 type="button"
                 onClick={() => {
@@ -418,7 +561,7 @@ export default function PreordersPage() {
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-cranberry hover:bg-cranberry-hover text-white font-bold text-xs sm:text-sm shadow-sm cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                <span>Write Pre-Order</span>
+                <span>Add Bulk / Special Order</span>
               </button>
             )}
           </div>
@@ -518,24 +661,36 @@ export default function PreordersPage() {
           )}
           {(
             [
-              { id: "active", label: "Approved / Open" },
-              { id: "today", label: "Pickups Today" },
-              { id: "tomorrow", label: "Tomorrow" },
-              { id: "bake", label: "Bake Sheet" },
-              { id: "closed", label: "Completed / Cancelled" },
+              { id: "wa_pending", label: "1. Send WhatsApp", count: waCounts.pending },
+              { id: "wa_confirmed", label: "2. WA Confirmed / T-1", count: waCounts.confirmed },
+              { id: "t1_sent", label: "3. Final Pickup (T-1 Sent)", count: waCounts.t1Sent },
+              { id: "bulk", label: "Bulk / Delivery", count: waCounts.bulk },
+              { id: "bake", label: "Bake Sheet", count: null },
+              { id: "closed", label: "Completed / Cancelled", count: null },
             ] as const
           ).map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer ${
                 tab === t.id
                   ? "bg-mahogany text-parchment shadow-xs"
                   : "bg-white border border-border-warm text-espresso/80 hover:bg-parchment-deep"
               }`}
             >
-              {t.label}
+              <span>{t.label}</span>
+              {t.count !== null && t.count > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                    tab === t.id
+                      ? "bg-gold text-mahogany"
+                      : "bg-mahogany/10 text-mahogany"
+                  }`}
+                >
+                  {t.count}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -869,25 +1024,71 @@ export default function PreordersPage() {
                             <span>Mark Ready</span>
                           </button>
                         )}
-                        <a
-                          href={buildVerifiedWhatsAppUrl({
-                            phone: po.customer_phone,
-                            customerName: po.customer_name,
-                            orderNo: po.order_no,
-                            pickupPin: po.pickup_code,
-                            itemsSummary: po.items
-                              .map((it) => `${it.product_name} × ${it.quantity}`)
-                              .join(", "),
-                            advancePaid: Number(po.advance_amount ?? 0),
-                            balanceDue: Number(po.balance_amount ?? po.total),
-                          })}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold text-xs shadow-xs"
-                        >
-                          <Share2 className="w-3.5 h-3.5" />
-                          <span>Send Verified on WhatsApp</span>
-                        </a>
+                        {["booked", "ready"].includes(po.status) && !po.whatsapp_confirmed_sent_at && (
+                          <a
+                            href={buildVerifiedWhatsAppUrl({
+                              phone: po.customer_phone,
+                              customerName: po.customer_name,
+                              orderNo: po.order_no,
+                              pickupPin: po.pickup_code,
+                              itemsSummary: po.items
+                                .map((it) => `${it.product_name} × ${it.quantity}`)
+                                .join(", "),
+                              advancePaid: Number(po.advance_amount ?? 0),
+                              balanceDue: Number(po.balance_amount ?? po.total),
+                            })}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => handleMarkWaSent(po)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold text-xs shadow-xs"
+                          >
+                            <Share2 className="w-3.5 h-3.5" />
+                            <span>Send Verified on WhatsApp</span>
+                          </a>
+                        )}
+                        {["booked", "ready"].includes(po.status) &&
+                          po.whatsapp_confirmed_sent_at &&
+                          !po.reminder_sent_at && (
+                            <a
+                              href={buildT1ReminderWhatsAppUrl({
+                                phone: po.customer_phone,
+                                customerName: po.customer_name,
+                                orderNo: po.order_no,
+                                pickupPin: po.pickup_code,
+                                itemsSummary: po.items
+                                  .map((it) => `${it.product_name} × ${it.quantity}`)
+                                  .join(", "),
+                                balanceDue: Number(po.balance_amount ?? po.total),
+                              })}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => handleMarkT1Sent(po)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-xs"
+                            >
+                              <Share2 className="w-3.5 h-3.5" />
+                              <span>Send T-1 Day Reminder (17 Dec)</span>
+                            </a>
+                          )}
+                        {["booked", "ready"].includes(po.status) && po.reminder_sent_at && (
+                          <a
+                            href={buildT1ReminderWhatsAppUrl({
+                              phone: po.customer_phone,
+                              customerName: po.customer_name,
+                              orderNo: po.order_no,
+                              pickupPin: po.pickup_code,
+                              itemsSummary: po.items
+                                .map((it) => `${it.product_name} × ${it.quantity}`)
+                                .join(", "),
+                              balanceDue: Number(po.balance_amount ?? po.total),
+                            })}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-pine/12 text-pine font-bold text-xs"
+                          >
+                            <Share2 className="w-3.5 h-3.5" />
+                            <span>Resend T-1 WhatsApp</span>
+                          </a>
+                        )}
                         {["booked", "ready"].includes(po.status) && (
                           <button
                             type="button"
@@ -974,28 +1175,71 @@ export default function PreordersPage() {
                 type="email"
                 value={cEmail}
                 onChange={(e) => setCEmail(e.target.value)}
-                placeholder="Customer email (for confirmation)"
+                placeholder="Customer email (optional)"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-border-warm text-sm"
               />
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <input
-                  type="date"
-                  required
-                  value={cDate}
-                  onChange={(e) => setCDate(e.target.value)}
-                  className="px-3.5 py-2.5 rounded-xl bg-white border border-border-warm text-sm"
-                />
-                <select
-                  value={cSlot}
-                  onChange={(e) => setCSlot(e.target.value)}
-                  className="px-3.5 py-2.5 rounded-xl bg-white border border-border-warm text-sm"
-                >
-                  <option value="10:00-12:00">10:00 – 12:00</option>
-                  <option value="12:00-15:00">12:00 – 15:00</option>
-                  <option value="15:00-18:00">15:00 – 18:00</option>
-                  <option value="18:00-21:00">18:00 – 21:00</option>
-                </select>
+              <textarea
+                rows={2}
+                value={cAddress}
+                onChange={(e) => setCAddress(e.target.value)}
+                placeholder="Delivery address (for bulk / home delivery orders — saved for future communication)"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-border-warm text-sm"
+              />
+
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[11px] font-bold text-mahogany mb-0.5">
+                    Date
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={cDate}
+                    onChange={(e) => setCDate(e.target.value)}
+                    className="w-full px-2.5 py-2 rounded-xl bg-white border border-border-warm text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-mahogany mb-0.5">
+                    Discount (%)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="any"
+                    value={cDiscPct}
+                    onChange={(e) => setCDiscPct(e.target.value)}
+                    className="w-full px-2.5 py-2 rounded-xl bg-white border border-border-warm text-xs font-mono font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-pine mb-0.5">
+                    Advance Paid (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={cAdvancePaid}
+                    onChange={(e) => setCAdvancePaid(e.target.value)}
+                    placeholder="0"
+                    className="w-full px-2.5 py-2 rounded-xl bg-white border border-border-warm text-xs font-mono font-bold"
+                  />
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-pine/10 border border-pine/25 text-xs flex flex-wrap items-center justify-between gap-2 font-bold">
+                <span className="text-mahogany">
+                  Total: {formatINR(bulkDraftTotal)}
+                </span>
+                <span className="text-pine">
+                  Advance: {formatINR(bulkDraftAdvance)}
+                </span>
+                <span className="text-cranberry">
+                  Balance: {formatINR(bulkDraftBalance)}
+                </span>
               </div>
 
               {/* Items */}
@@ -1087,9 +1331,9 @@ export default function PreordersPage() {
 
               <input
                 type="text"
-                value={cMsg}
-                onChange={(e) => setCMsg(e.target.value)}
-                placeholder="Message on cake (optional)"
+                value={cPaymentNote}
+                onChange={(e) => setCPaymentNote(e.target.value)}
+                placeholder="Direct payment note (e.g. Direct UPI / Cash received)"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-border-warm text-sm"
               />
               <input

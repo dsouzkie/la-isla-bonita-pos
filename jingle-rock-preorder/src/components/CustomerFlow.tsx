@@ -49,6 +49,8 @@ interface ConfirmedOrder {
   advance_percent: number;
   advance_amount: number;
   balance_amount: number;
+  approval_status?: string;
+  razorpay_payment_id?: string;
   items: {
     sku: string;
     product_name: string;
@@ -57,6 +59,44 @@ interface ConfirmedOrder {
     unit_price: number;
     line_total: number;
   }[];
+}
+
+interface RazorpayCheckoutResponse {
+  razorpay_payment_id: string;
+  razorpay_order_id: string;
+  razorpay_signature: string;
+}
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: Record<string, unknown>) => {
+      open: () => void;
+      on: (event: string, cb: (resp: Record<string, unknown>) => void) => void;
+    };
+  }
+}
+
+function loadRazorpayScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (typeof window !== "undefined" && window.Razorpay) {
+      resolve(true);
+      return;
+    }
+    const existing = document.querySelector(
+      'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
+    );
+    if (existing) {
+      existing.addEventListener("load", () => resolve(Boolean(window.Razorpay)));
+      existing.addEventListener("error", () => resolve(false));
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve(Boolean(window.Razorpay));
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
 }
 
 const CART_KEY = "lib_jr2026_cart_v1";
@@ -191,6 +231,8 @@ export function CustomerFlow({
   const [screenshotPreview, setScreenshotPreview] = useState<string>("");
   const [screenshotMime, setScreenshotMime] = useState<string>("image/jpeg");
   const [pickupAgreed, setPickupAgreed] = useState(false);
+  const [showManualUpi, setShowManualUpi] = useState(false);
+  const [rzpLoading, setRzpLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -290,8 +332,8 @@ export function CustomerFlow({
       setFormError("Please enter a valid 10-digit phone number.");
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
-      setFormError("Please enter a valid email address.");
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
+      setFormError("Please enter a valid email address (or leave it blank).");
       return;
     }
     setStep("pay");
@@ -310,6 +352,129 @@ export function CustomerFlow({
       setSubmitError(
         err instanceof Error ? err.message : "Could not process image."
       );
+    }
+  };
+
+  const handleRazorpayPay = async () => {
+    if (!pickupAgreed || rzpLoading || submitting) return;
+    setRzpLoading(true);
+    setSubmitError(null);
+    try {
+      const loaded = await loadRazorpayScript();
+      if (!loaded || !window.Razorpay) {
+        throw new Error(
+          "Could not load Razorpay Checkout. Please check your internet or use Manual UPI below."
+        );
+      }
+
+      const cleanPhone = phone.replace(/\D/g, "").slice(-10);
+      const createRes = await fetch("/api/razorpay/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: cartLines.map((l) => ({ sku: l.sku, qty: l.qty })),
+          customer_name: name.trim(),
+          customer_phone: cleanPhone,
+        }),
+      });
+      const orderData = (await createRes.json()) as {
+        order_id?: string;
+        amount_paise?: number;
+        key_id?: string;
+        error?: string;
+      };
+      if (!createRes.ok || !orderData.order_id || !orderData.key_id) {
+        throw new Error(
+          orderData.error ||
+            "Online Razorpay checkout is temporarily unavailable. Please use Manual UPI below."
+        );
+      }
+
+      const rzp = new window.Razorpay({
+        key: orderData.key_id,
+        amount: orderData.amount_paise,
+        currency: "INR",
+        name: "La Isla Bonita",
+        description: "Jingle Rock 2026 Cake Pre-Order (20% Advance)",
+        image: `${window.location.origin}/images/la-isla-bonita.png`,
+        order_id: orderData.order_id,
+        prefill: {
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          contact: `+91${cleanPhone}`,
+        },
+        notes: {
+          event: "Jingle Rock 2026",
+          pickup_date: "18 Dec 2026",
+        },
+        theme: { color: "#5C1F24" },
+        modal: {
+          ondismiss: () => {
+            setRzpLoading(false);
+          },
+        },
+        handler: async (resp: RazorpayCheckoutResponse) => {
+          setSubmitting(true);
+          setSubmitError(null);
+          try {
+            const verifyRes = await fetch("/api/razorpay/verify-payment", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                razorpay_order_id: resp.razorpay_order_id,
+                razorpay_payment_id: resp.razorpay_payment_id,
+                razorpay_signature: resp.razorpay_signature,
+                items: cartLines.map((l) => ({ sku: l.sku, qty: l.qty })),
+                customer_name: name.trim(),
+                customer_phone: cleanPhone,
+                customer_email: email.trim().toLowerCase(),
+                notes: notes.trim(),
+              }),
+            });
+            const verified = (await verifyRes.json()) as ConfirmedOrder & {
+              error?: string;
+            };
+            if (!verifyRes.ok || !verified.order_id) {
+              throw new Error(
+                verified.error ||
+                  "Payment received! Please contact +91 7829000325 with your payment ID: " +
+                    resp.razorpay_payment_id
+              );
+            }
+            setConfirmed(verified);
+            setCart({});
+            setStep("done");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          } catch (err) {
+            setSubmitError(
+              err instanceof Error
+                ? err.message
+                : "Could not verify Razorpay payment."
+            );
+          } finally {
+            setSubmitting(false);
+            setRzpLoading(false);
+          }
+        },
+      });
+
+      rzp.on("payment.failed", (failResp: Record<string, unknown>) => {
+        const errObj = failResp.error as { description?: string } | undefined;
+        setSubmitError(
+          errObj?.description ||
+            "Payment failed or cancelled. Please try again or use Manual UPI below."
+        );
+        setRzpLoading(false);
+      });
+
+      rzp.open();
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error
+          ? err.message
+          : "Could not start Razorpay checkout."
+      );
+      setRzpLoading(false);
     }
   };
 
@@ -916,14 +1081,13 @@ export function CustomerFlow({
 
               <div>
                 <label className="block text-xs font-bold mb-1">
-                  Email Address * (invoice &amp; 4-digit PIN sent here)
+                  Email Address (optional — invoice &amp; 4-digit PIN sent here if provided)
                 </label>
                 <input
                   type="email"
-                  required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
+                  placeholder="you@example.com (optional)"
                   className="w-full min-h-[48px] px-3.5 rounded-xl bg-cream dark:bg-white/5 border border-border-warm dark:border-white/15 text-base"
                 />
               </div>
@@ -1002,6 +1166,82 @@ export function CustomerFlow({
               </p>
             </div>
 
+            {/* Pickup Agreement Checkbox (Required for both Instant Razorpay & Manual UPI) */}
+            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-cream dark:bg-white/5 border border-border-warm dark:border-white/15 text-xs sm:text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={pickupAgreed}
+                onChange={(e) => setPickupAgreed(e.target.checked)}
+                className="mt-0.5 w-5 h-5 accent-wine shrink-0"
+              />
+              <span>
+                I agree to pick up my order from the stall on{" "}
+                <strong>18 December</strong> at <strong>{config.event_name}</strong>{" "}
+                ({config.event_location}) and pay the remaining balance of{" "}
+                <strong>{formatINR(pricing.balance)}</strong> at pickup.
+              </span>
+            </label>
+
+            {submitError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-bold">
+                {submitError}
+              </div>
+            )}
+
+            {/* Primary Option: Instant 1-Tap Razorpay Checkout (Auto-Verified!) */}
+            <div className="p-4 rounded-2xl bg-gradient-to-br from-mahogany to-wine text-cream space-y-3 shadow-md">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-[10px] uppercase tracking-[0.16em] text-gold font-extrabold">
+                    Recommended · Instant Confirmation
+                  </div>
+                  <div className="text-sm font-bold">
+                    Pay with GPay, PhonePe, Paytm, UPI or Cards
+                  </div>
+                </div>
+                <div className="font-mono text-2xl font-black text-white shrink-0">
+                  {formatINR(pricing.advance)}
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={!pickupAgreed || rzpLoading || submitting}
+                onClick={handleRazorpayPay}
+                className="w-full py-3.5 min-h-[50px] rounded-xl bg-gold hover:bg-amber-400 text-espresso font-extrabold text-sm sm:text-base shadow-md disabled:opacity-45 cursor-pointer"
+              >
+                {submitting
+                  ? "Confirming Your Order…"
+                  : rzpLoading
+                    ? "Opening Razorpay…"
+                    : `⚡ Pay ${formatINR(pricing.advance)} Instantly`}
+              </button>
+              <p className="text-[11px] text-cream/85 text-center">
+                No screenshot needed · Instant 4-digit Pickup PIN &amp; confirmed email
+              </p>
+            </div>
+
+            {/* Secondary Collapsible Option: Manual UPI QR + Screenshot */}
+            <div className="border-t border-border-warm dark:border-white/10 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowManualUpi((v) => !v)}
+                className="w-full py-2 text-xs font-bold text-espresso/75 dark:text-cream/75 hover:text-wine dark:hover:text-gold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <span>
+                  {showManualUpi
+                    ? "Hide Manual UPI QR option"
+                    : "Or pay manually via UPI QR + Screenshot"}
+                </span>
+                {showManualUpi ? (
+                  <ChevronUp className="w-4 h-4" />
+                ) : (
+                  <ChevronDown className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+
+            {showManualUpi && (
+              <>
             {/* Plain Personal UPI QR + Big Clear Amount Box */}
             <div className="flex flex-col items-center gap-3 p-3.5 rounded-xl bg-cream dark:bg-white/5 border border-border-warm dark:border-white/10">
               {/* Huge Amount to Pay Box */}
@@ -1142,27 +1382,6 @@ export function CustomerFlow({
               </div>
             </div>
 
-            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-cream dark:bg-white/5 border border-border-warm dark:border-white/15 text-xs sm:text-sm cursor-pointer">
-              <input
-                type="checkbox"
-                checked={pickupAgreed}
-                onChange={(e) => setPickupAgreed(e.target.checked)}
-                className="mt-0.5 w-5 h-5 accent-wine shrink-0"
-              />
-              <span>
-                I agree to pick up my order from the stall on{" "}
-                <strong>18 December</strong> at <strong>{config.event_name}</strong>{" "}
-                ({config.event_location}) and pay the remaining balance of{" "}
-                <strong>{formatINR(pricing.balance)}</strong> at pickup.
-              </span>
-            </label>
-
-            {submitError && (
-              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-bold">
-                {submitError}
-              </div>
-            )}
-
             <button
               type="button"
               disabled={!screenshotPreview || !pickupAgreed || submitting}
@@ -1171,8 +1390,10 @@ export function CustomerFlow({
             >
               {submitting
                 ? "Submitting Pre-Order…"
-                : "Submit Pre-Order"}
+                : "Submit Manual UPI Pre-Order"}
             </button>
+              </>
+            )}
           </div>
         </main>
       )}
@@ -1190,25 +1411,44 @@ export function CustomerFlow({
               </h1>
               <p className="text-xs opacity-75 break-words">
                 Order ID: <strong className="font-mono">{confirmed.order_id}</strong>{" "}
-                · Provisional receipt emailed to{" "}
+                ·{" "}
+                {confirmed.approval_status === "APPROVED"
+                  ? "Official confirmation emailed to "
+                  : "Provisional receipt emailed to "}
                 <strong>{confirmed.customer_email}</strong>
               </p>
             </div>
 
-            {/* Provisional Verification Notice */}
-            <div className="text-left p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-600/50 text-amber-950 dark:text-amber-200 text-xs leading-relaxed space-y-1.5">
-              <div>
-                <strong>Provisional Acknowledgment:</strong> Your payment
-                screenshot will be reviewed by our team and an{" "}
-                <strong>official confirmation email</strong> will be sent within{" "}
-                <strong>24 hours</strong>. This pre-order is valid for pickup
-                once verified.
+            {/* Verified vs Provisional Status Banner */}
+            {confirmed.approval_status === "APPROVED" ? (
+              <div className="text-left p-3.5 rounded-xl bg-pine/15 border border-pine/40 text-pine dark:text-emerald-300 text-xs leading-relaxed space-y-1.5">
+                <div>
+                  <strong>✅ Payment Verified &amp; Order Confirmed!</strong>{" "}
+                  Your cakes are officially locked in for pickup on{" "}
+                  <strong>18 December 2026</strong> at the{" "}
+                  <strong>La Isla Bonita Stall</strong>.
+                </div>
+                <div className="font-semibold">
+                  📩 Tip: Check your <strong>Spam / Junk</strong> folder too if
+                  you don&apos;t see the confirmation email in your Inbox.
+                </div>
               </div>
-              <div className="font-semibold">
-                📩 Tip: Please check your <strong>Spam / Junk</strong> folder too
-                — both this email and your verification email may land in Spam.
+            ) : (
+              <div className="text-left p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-600/50 text-amber-950 dark:text-amber-200 text-xs leading-relaxed space-y-1.5">
+                <div>
+                  <strong>Provisional Acknowledgment:</strong> Your payment
+                  screenshot will be reviewed by our team and an{" "}
+                  <strong>official confirmation email</strong> will be sent
+                  within <strong>24 hours</strong>. This pre-order is valid for
+                  pickup once verified.
+                </div>
+                <div className="font-semibold">
+                  📩 Tip: Please check your <strong>Spam / Junk</strong> folder
+                  too — both this email and your verification email may land in
+                  Spam.
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Huge 4-Digit Pickup PIN Card */}
             <div className="p-4 sm:p-6 rounded-2xl bg-mahogany text-cream shadow-xl space-y-2">

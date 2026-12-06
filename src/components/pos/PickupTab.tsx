@@ -80,6 +80,7 @@ export function PickupTab({
   const [extraDiscInput, setExtraDiscInput] = useState("");
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("UPI");
   const [paymentRef, setPaymentRef] = useState("");
+  const [liveQrImageUrl, setLiveQrImageUrl] = useState<string | null>(null);
   const [splitUpiInput, setSplitUpiInput] = useState("");
   const [splitUpiTicked, setSplitUpiTicked] = useState(false);
   const [splitCashTicked, setSplitCashTicked] = useState(false);
@@ -259,6 +260,7 @@ export function PickupTab({
       cashAmount: cashAmt,
       paymentMode,
       paymentRef,
+      qrImageUrl: liveQrImageUrl,
       updatedAt: new Date().toISOString(),
     }).catch(() => {});
   }, [
@@ -273,6 +275,7 @@ export function PickupTab({
     splitUpiAmt,
     splitCashAmt,
     paymentRef,
+    liveQrImageUrl,
   ]);
 
   const handleConfirmPickupPayment = async () => {
@@ -607,6 +610,11 @@ export function PickupTab({
             accountLabel={activeUpi?.label}
             amount={balanceDue}
             reference={paymentRef}
+            customerName={selected.customer_name}
+            onQrReady={setLiveQrImageUrl}
+            onRazorpayPaid={() => {
+              handleConfirmPickupPayment();
+            }}
           />
         )}
 
@@ -664,7 +672,10 @@ export function PickupTab({
                 accountLabel={activeUpi?.label}
                 amount={splitUpiAmt}
                 reference={paymentRef}
+                customerName={selected.customer_name}
                 compact
+                onQrReady={setLiveQrImageUrl}
+                onRazorpayPaid={() => setSplitUpiTicked(true)}
               />
             )}
           </div>

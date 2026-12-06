@@ -212,12 +212,16 @@ export default function CustomerDisplayPage() {
     (displayState.paymentMode === "UPI" ||
       displayState.paymentMode === "Split") &&
     upiAmount > 0 &&
-    hasValidUpi;
+    (Boolean(displayState.qrImageUrl) || hasValidUpi);
 
-  // Regenerate custom UPI QR whenever amount, ref, OR activeUpi changes
+  // Regenerate custom UPI QR whenever amount, ref, OR activeUpi changes (unless Razorpay Dynamic QR is provided!)
   useEffect(() => {
     if (!showUpiQr) {
       setQrDataUrl("");
+      return;
+    }
+    if (displayState.qrImageUrl) {
+      setQrDataUrl(displayState.qrImageUrl);
       return;
     }
 
@@ -254,6 +258,7 @@ export default function CustomerDisplayPage() {
     effectivePayee,
     upiAmount,
     displayState.paymentRef,
+    displayState.qrImageUrl,
   ]);
 
   const toggleFullscreen = async () => {

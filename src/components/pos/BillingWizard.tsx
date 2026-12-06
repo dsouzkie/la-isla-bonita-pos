@@ -226,6 +226,7 @@ export function BillingWizard({
 
   // Step 4 payment helpers (Cash change + Split payment)
   const [cashTendered, setCashTendered] = useState<string>("");
+  const [liveQrImageUrl, setLiveQrImageUrl] = useState<string | null>(null);
   const [splitUpiInput, setSplitUpiInput] = useState<string>("");
   const [splitUpiTicked, setSplitUpiTicked] = useState(false);
   const [splitCashTicked, setSplitCashTicked] = useState(false);
@@ -891,6 +892,7 @@ export function BillingWizard({
         cashAmount: cashAmt,
         paymentMode: order.paymentMode,
         paymentRef: order.paymentRef,
+        qrImageUrl: liveQrImageUrl,
         updatedAt: new Date().toISOString(),
       }).catch(() => {});
     } else {
@@ -916,6 +918,7 @@ export function BillingWizard({
     totals.finalTotal,
     splitUpiAmount,
     splitCashAmount,
+    liveQrImageUrl,
   ]);
 
   const handlePairDisplay = async (e: React.FormEvent) => {
@@ -2277,6 +2280,11 @@ export function BillingWizard({
                   accountLabel={activeUpi?.label}
                   amount={totals.finalTotal}
                   reference={order.paymentRef}
+                  customerName={order.isWalkIn ? "" : order.name}
+                  onQrReady={setLiveQrImageUrl}
+                  onRazorpayPaid={() => {
+                    handlePaymentReceived();
+                  }}
                 />
               )}
 
@@ -2391,7 +2399,10 @@ export function BillingWizard({
                       accountLabel={activeUpi?.label}
                       amount={splitUpiAmount}
                       reference={order.paymentRef}
+                      customerName={order.isWalkIn ? "" : order.name}
                       compact
+                      onQrReady={setLiveQrImageUrl}
+                      onRazorpayPaid={() => setSplitUpiTicked(true)}
                     />
                   )}
                 </div>

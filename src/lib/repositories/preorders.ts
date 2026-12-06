@@ -33,6 +33,8 @@ export interface PreorderRecord {
   customer_name: string;
   customer_phone: string;
   customer_email: string | null;
+  delivery_address?: string | null;
+  is_bulk_order?: boolean;
   pickup_date: string;
   pickup_slot: string | null;
   message_on_cake: string | null;
@@ -46,6 +48,8 @@ export interface PreorderRecord {
   advance_percent?: number;
   advance_amount?: number;
   balance_amount?: number;
+  whatsapp_confirmed_sent_at?: string | null;
+  reminder_sent_at?: string | null;
   invoice_id: string | null;
   created_at: string;
   items: PreorderItemRecord[];
@@ -300,4 +304,70 @@ export async function adminRejectPreorder(
     p_reason: reason,
   });
   if (error) throw new Error(error.message);
+}
+
+export async function markPreorderWhatsAppSent(id: string): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const supabase = getSupabaseBrowserClient()!;
+  const { error } = await supabase.rpc("mark_preorder_whatsapp_sent", {
+    p_id: id,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function markPreorderT1Sent(id: string): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const supabase = getSupabaseBrowserClient()!;
+  const { error } = await supabase.rpc("mark_preorder_t1_sent", {
+    p_id: id,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function adminCreateBulkPreorder(input: {
+  items: { product_id: string; quantity: number }[];
+  customer_name: string;
+  customer_phone: string;
+  customer_email?: string;
+  delivery_address?: string;
+  pickup_date?: string;
+  discount_percent?: number;
+  advance_paid?: number;
+  payment_note?: string;
+  notes?: string;
+  is_bulk?: boolean;
+}): Promise<{
+  id: string;
+  order_no: string;
+  pickup_code: string;
+  total: number;
+  advance_amount: number;
+  balance_amount: number;
+}> {
+  if (!isSupabaseConfigured()) {
+    throw new Error("Bulk orders require a live Supabase connection.");
+  }
+  const supabase = getSupabaseBrowserClient()!;
+  const { data, error } = await supabase.rpc("admin_create_bulk_preorder", {
+    p_items: input.items,
+    p_customer_name: input.customer_name,
+    p_customer_phone: input.customer_phone,
+    p_customer_email: input.customer_email || null,
+    p_delivery_address: input.delivery_address || null,
+    p_pickup_date: input.pickup_date || "2026-12-18",
+    p_discount_percent: input.discount_percent ?? 10,
+    p_advance_paid: input.advance_paid ?? 0,
+    p_payment_note: input.payment_note || "Direct Payment (Verified by Admin)",
+    p_notes: input.notes || null,
+    p_is_bulk: input.is_bulk ?? true,
+  });
+  if (error) throw new Error(error.message);
+  return data as {
+    id: string;
+    order_no: string;
+    pickup_code: string;
+    total: number;
+    advance_amount: number;
+    balance_amount: number;
+  };
 }
