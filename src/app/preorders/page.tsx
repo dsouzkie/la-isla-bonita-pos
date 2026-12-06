@@ -18,6 +18,9 @@ import {
   ShieldCheck,
   ExternalLink,
   Printer,
+  BarChart3,
+  Copy,
+  Check,
 } from "lucide-react";
 import { jsPDF } from "jspdf";
 import { AppShell } from "@/components/layout/AppShell";
@@ -41,6 +44,7 @@ import { formatINR } from "@/lib/sku";
 import type { Product } from "@/types/database";
 
 type ViewTab =
+  | "review"
   | "verify"
   | "wa_pending"
   | "wa_confirmed"
@@ -48,6 +52,28 @@ type ViewTab =
   | "bulk"
   | "bake"
   | "closed";
+
+function parseWeightGrams(weightSize: string | null | undefined, name: string): number {
+  const src = `${weightSize || ""} ${name || ""}`.toLowerCase();
+  const kgMatch = src.match(/(\d+(?:\.\d+)?)\s*k(?:g|ilo)/);
+  if (kgMatch) return Math.round(parseFloat(kgMatch[1]) * 1000);
+  const gMatch = src.match(/(\d+(?:\.\d+)?)\s*g(?:m|ms|rams?)?\b/);
+  if (gMatch) return Math.round(parseFloat(gMatch[1]));
+  return 0;
+}
+
+function formatWeightKg(grams: number): string {
+  if (grams <= 0) return "—";
+  if (grams >= 1000) {
+    const kg = grams / 1000;
+    return `${Number.isInteger(kg) ? kg : Number(kg.toFixed(2))} kg`;
+  }
+  return `${grams} g`;
+}
+
+function baseCakeName(name: string): string {
+  return name.replace(/\s*\((250g|500g|1kg|[\d.]+\s*k?g)\)\s*$/i, "").trim();
+}
 
 const EVENT_MAPS_URL = "https://maps.app.goo.gl/6bUSPSguM8XtSvRW7";
 
@@ -144,7 +170,11 @@ export default function PreordersPage() {
   const [pendingApprovals, setPendingApprovals] = useState<AdminPreorderRecord[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<ViewTab>("wa_pending");
+  const [tab, setTab] = useState<ViewTab>("review");
+  const [reviewScope, setReviewScope] = useState<"active_and_done" | "open_only">(
+    "active_and_done"
+  );
+  const [copiedReview, setCopiedReview] = useState(false);
   const [didAutoSelectVerify, setDidAutoSelectVerify] = useState(false);
   const [search, setSearch] = useState("");
   const [busyVerifyId, setBusyVerifyId] = useState<string | null>(null);
@@ -385,6 +415,227 @@ export default function PreordersPage() {
         items: Array.from(itemsMap.values()).sort((a, b) => b.qty - a.qty),
       }));
   }, [orders]);
+
+  // Comprehensive Pre-Orders Review Analytics (Product × Weight, Revenue, Cost, Profit)
+  const reviewStats = useMemo(() => {
+    const prodById = new Map<string, Product>();
+    const prodByName = new Map<string, Product>();
+    for (const p of products) {
+      prodById.set(p.id, p);
+      prodByName.set(p.name.trim().toLowerCase(), p);
+    }
+
+    const included = orders.filter((o) => {
+      if (reviewScope === "open_only") {
+        return o.status === "booked" || o.status === "ready";
+      }
+      return (
+        o.status === "booked" ||
+        o.status === "ready" ||
+        o.status === "picked_up"
+      );
+    });
+
+    let totalOrders = included.length;
+    let openOrders = 0;
+    let pickedUpOrders = 0;
+    let bulkOrders = 0;
+    let totalPieces = 0;
+    let totalGrams = 0;
+    let totalMrp = 0;
+    let totalDiscount = 0;
+    let totalRevenue = 0;
+    let totalAdvance = 0;
+    let totalBalance = 0;
+    let totalCost = 0;
+
+    type SkuRow = {
+      key: string;
+      family: string;
+      productName: string;
+      weightLabel: string;
+      unitGrams: number;
+      qty: number;
+      orderCount: number;
+      totalGrams: number;
+      revenue: number;
+      cost: number;
+      profit: number;
+    };
+
+    const skuMap = new Map<string, SkuRow>();
+    const skuOrdersSeen = new Map<string, Set<string>>();
+
+    for (const o of included) {
+      if (o.status === "picked_up") pickedUpOrders++;
+      else openOrders++;
+      if (o.is_bulk_order || o.delivery_address) bulkOrders++;
+
+      totalMrp += Number(o.subtotal || 0);
+      totalDiscount += Number(o.discount_amount || 0);
+      totalRevenue += Number(o.total || 0);
+      totalAdvance += Number(o.advance_amount || 0);
+      totalBalance += Number(
+        o.balance_amount ?? Math.max(0, Number(o.total || 0) - Number(o.advance_amount || 0))
+      );
+
+      for (const it of o.items) {
+        const qty = Number(it.quantity || 0);
+        if (qty <= 0) continue;
+        const prod =
+          prodById.get(it.product_id) ||
+          prodByName.get((it.product_name || "").trim().toLowerCase());
+        const unitCost = Number(prod?.cost_price ?? 0);
+        const unitGrams = parseWeightGrams(
+          it.weight_size || prod?.weight_size,
+          it.product_name
+        );
+        const weightLabel =
+          (it.weight_size || prod?.weight_size || "").trim() ||
+          (unitGrams > 0 ? formatWeightKg(unitGrams) : "Standard");
+        const family = baseCakeName(it.product_name || prod?.name || "Cake");
+        const key = `${family.toLowerCase()}||${weightLabel.toLowerCase()}`;
+
+        const lineRev = Number(it.line_total || Number(it.unit_price || 0) * qty);
+        const lineCost = unitCost * qty;
+        const lineGrams = unitGrams * qty;
+
+        totalPieces += qty;
+        totalGrams += lineGrams;
+        totalCost += lineCost;
+
+        if (!skuOrdersSeen.has(key)) skuOrdersSeen.set(key, new Set());
+        skuOrdersSeen.get(key)!.add(o.id);
+
+        const prev = skuMap.get(key) || {
+          key,
+          family,
+          productName: it.product_name,
+          weightLabel,
+          unitGrams,
+          qty: 0,
+          orderCount: 0,
+          totalGrams: 0,
+          revenue: 0,
+          cost: 0,
+          profit: 0,
+        };
+        prev.qty += qty;
+        prev.totalGrams += lineGrams;
+        prev.revenue += lineRev;
+        prev.cost += lineCost;
+        prev.profit = prev.revenue - prev.cost;
+        prev.orderCount = skuOrdersSeen.get(key)!.size;
+        skuMap.set(key, prev);
+      }
+    }
+
+    // Group SKU rows by cake family
+    const familyMap = new Map<
+      string,
+      {
+        family: string;
+        totalQty: number;
+        totalGrams: number;
+        revenue: number;
+        cost: number;
+        profit: number;
+        variants: SkuRow[];
+      }
+    >();
+
+    for (const row of skuMap.values()) {
+      const f = familyMap.get(row.family) || {
+        family: row.family,
+        totalQty: 0,
+        totalGrams: 0,
+        revenue: 0,
+        cost: 0,
+        profit: 0,
+        variants: [],
+      };
+      f.totalQty += row.qty;
+      f.totalGrams += row.totalGrams;
+      f.revenue += row.revenue;
+      f.cost += row.cost;
+      f.profit += row.profit;
+      f.variants.push(row);
+      familyMap.set(row.family, f);
+    }
+
+    const families = Array.from(familyMap.values())
+      .map((f) => ({
+        ...f,
+        variants: f.variants.sort(
+          (a, b) => a.unitGrams - b.unitGrams || a.weightLabel.localeCompare(b.weightLabel)
+        ),
+      }))
+      .sort((a, b) => b.totalQty - a.totalQty);
+
+    const grossProfit = totalRevenue - totalCost;
+    const grossMarginPct = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
+    const estRazorpayFee = totalRevenue * 0.0236;
+    const netProfitAfterMaxFee = grossProfit - estRazorpayFee;
+
+    return {
+      included,
+      totalOrders,
+      openOrders,
+      pickedUpOrders,
+      bulkOrders,
+      pendingCount: pendingApprovals.length,
+      totalPieces,
+      totalGrams,
+      totalMrp,
+      totalDiscount,
+      totalRevenue,
+      totalAdvance,
+      totalBalance,
+      totalCost,
+      grossProfit,
+      grossMarginPct,
+      estRazorpayFee,
+      netProfitAfterMaxFee,
+      families,
+      allVariants: Array.from(skuMap.values()).sort(
+        (a, b) =>
+          a.family.localeCompare(b.family) ||
+          a.unitGrams - b.unitGrams
+      ),
+    };
+  }, [orders, products, pendingApprovals.length, reviewScope]);
+
+  const handleCopyReviewSummary = async () => {
+    const lines: string[] = [
+      `🎄 Marcelino's Pre-Orders Review (${reviewStats.totalOrders} Orders · ${reviewStats.totalPieces} Cakes · ${formatWeightKg(reviewStats.totalGrams)})`,
+      ``,
+    ];
+    for (const fam of reviewStats.families) {
+      const parts = fam.variants.map((v) => `${v.weightLabel} ×${v.qty}`).join(" | ");
+      lines.push(
+        `• ${fam.family}: ${parts} — Total ${fam.totalQty} pcs (${formatWeightKg(fam.totalGrams)})`
+      );
+    }
+    lines.push(
+      ``,
+      `💰 Total Revenue: ${formatINR(reviewStats.totalRevenue)}`,
+      `✅ Advance Collected: ${formatINR(reviewStats.totalAdvance)}`,
+      `💳 Balance Due at Pickup: ${formatINR(reviewStats.totalBalance)}`
+    );
+    if (isAdmin) {
+      lines.push(
+        `🧾 Making Cost: ${formatINR(reviewStats.totalCost)}`,
+        `📈 Gross Profit: ${formatINR(reviewStats.grossProfit)} (${reviewStats.grossMarginPct.toFixed(1)}%)`
+      );
+    }
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setCopiedReview(true);
+      setTimeout(() => setCopiedReview(false), 2000);
+    } catch {
+      setToast({ type: "err", text: "Could not copy summary to clipboard." });
+    }
+  };
 
   const handlePrintBakePdf = () => {
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -661,6 +912,7 @@ export default function PreordersPage() {
           )}
           {(
             [
+              { id: "review", label: "Pre-Orders Review", count: reviewStats.totalOrders },
               { id: "wa_pending", label: "1. Send WhatsApp", count: waCounts.pending },
               { id: "wa_confirmed", label: "2. WA Confirmed / T-1", count: waCounts.confirmed },
               { id: "t1_sent", label: "3. Final Pickup (T-1 Sent)", count: waCounts.t1Sent },
@@ -695,7 +947,315 @@ export default function PreordersPage() {
           ))}
         </div>
 
-        {tab === "verify" && isAdmin ? (
+        {tab === "review" ? (
+          <div className="space-y-5">
+            {/* Scope Toggle + Copy Summary */}
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl border border-border-warm p-3 shadow-xs">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setReviewScope("active_and_done")}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+                    reviewScope === "active_and_done"
+                      ? "bg-mahogany text-parchment"
+                      : "bg-parchment-deep text-espresso/75 hover:text-espresso"
+                  }`}
+                >
+                  All Verified &amp; Completed
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReviewScope("open_only")}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+                    reviewScope === "open_only"
+                      ? "bg-mahogany text-parchment"
+                      : "bg-parchment-deep text-espresso/75 hover:text-espresso"
+                  }`}
+                >
+                  Open to Bake Only
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyReviewSummary}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-pine hover:bg-pine/90 text-white text-xs font-bold cursor-pointer"
+              >
+                {copiedReview ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Copied!</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copy Summary for Baker</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {loading ? (
+              <div className="bg-white rounded-2xl border border-border-warm p-10 text-center text-sm text-espresso/60">
+                Loading pre-orders review…
+              </div>
+            ) : (
+              <>
+                {/* Top KPI Cards */}
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+                  <div className="bg-white rounded-2xl border border-border-warm p-4 shadow-xs">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-espresso/60">
+                      Total Pre-Orders
+                    </div>
+                    <div className="font-mono text-2xl sm:text-3xl font-black text-mahogany mt-1">
+                      {reviewStats.totalOrders}
+                    </div>
+                    <div className="text-[11px] text-espresso/65 mt-1 space-x-2">
+                      <span>{reviewStats.openOrders} open</span>
+                      {reviewStats.pickedUpOrders > 0 && (
+                        <span>· {reviewStats.pickedUpOrders} picked up</span>
+                      )}
+                      {reviewStats.bulkOrders > 0 && (
+                        <span>· {reviewStats.bulkOrders} bulk</span>
+                      )}
+                      {reviewStats.pendingCount > 0 && (
+                        <span className="text-cranberry font-bold">
+                          · {reviewStats.pendingCount} pending
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-2xl border border-border-warm p-4 shadow-xs">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-espresso/60">
+                      Total Cakes &amp; Weight
+                    </div>
+                    <div className="font-mono text-2xl sm:text-3xl font-black text-mahogany mt-1">
+                      {reviewStats.totalPieces}{" "}
+                      <span className="text-sm font-bold text-espresso/65">pcs</span>
+                    </div>
+                    <div className="text-xs font-extrabold text-pine mt-1">
+                      Total Weight: {formatWeightKg(reviewStats.totalGrams)}
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-2xl border border-border-warm p-4 shadow-xs">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-espresso/60">
+                      Total Revenue (100%)
+                    </div>
+                    <div className="font-mono text-2xl sm:text-3xl font-black text-mahogany mt-1">
+                      {formatINR(reviewStats.totalRevenue)}
+                    </div>
+                    <div className="text-[11px] text-espresso/65 mt-1">
+                      MRP {formatINR(reviewStats.totalMrp)} · Disc −
+                      {formatINR(reviewStats.totalDiscount)}
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-2xl border border-border-warm p-4 shadow-xs">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-espresso/60">
+                      Advance vs Balance Due
+                    </div>
+                    <div className="font-mono text-xl sm:text-2xl font-black text-pine mt-1">
+                      {formatINR(reviewStats.totalAdvance)}{" "}
+                      <span className="text-xs font-bold text-espresso/60">paid</span>
+                    </div>
+                    <div className="text-xs font-extrabold text-cranberry mt-1">
+                      Balance Due (18 Dec): {formatINR(reviewStats.totalBalance)}
+                    </div>
+                  </div>
+
+                  {isAdmin && (
+                    <>
+                      <div className="bg-white rounded-2xl border border-border-warm p-4 shadow-xs">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-espresso/60">
+                          Total Making Cost
+                        </div>
+                        <div className="font-mono text-2xl sm:text-3xl font-black text-espresso mt-1">
+                          {formatINR(reviewStats.totalCost)}
+                        </div>
+                        <div className="text-[11px] text-espresso/65 mt-1">
+                          Based on live product cost prices
+                        </div>
+                      </div>
+
+                      <div className="bg-pine/10 rounded-2xl border border-pine/30 p-4 shadow-xs">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-pine">
+                          Gross Profit &amp; Margin
+                        </div>
+                        <div className="font-mono text-2xl sm:text-3xl font-black text-pine mt-1">
+                          {formatINR(reviewStats.grossProfit)}
+                        </div>
+                        <div className="text-[11px] font-bold text-pine/90 mt-1">
+                          {reviewStats.grossMarginPct.toFixed(1)}% margin · Net after max 2.36% RZP fee:{" "}
+                          {formatINR(reviewStats.netProfitAfterMaxFee)}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* Product & Weight Breakdown (Whole List: 250g × X, 500g × Y, 1kg × Z) */}
+                <div className="bg-white rounded-2xl border border-border-warm p-4 sm:p-5 space-y-4 shadow-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-serif text-lg sm:text-xl font-bold text-mahogany flex items-center gap-2">
+                      <BarChart3 className="w-5 h-5 text-cranberry" />
+                      <span>Product &amp; Weight Breakdown</span>
+                    </h2>
+                    <span className="text-xs font-bold text-espresso/65">
+                      {reviewStats.allVariants.length} SKUs ·{" "}
+                      {formatWeightKg(reviewStats.totalGrams)}
+                    </span>
+                  </div>
+
+                  {reviewStats.families.length === 0 ? (
+                    <div className="text-sm text-espresso/60 py-6 text-center">
+                      No verified pre-orders yet.
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {reviewStats.families.map((fam) => (
+                        <div
+                          key={fam.family}
+                          className="rounded-2xl border border-border-warm bg-parchment/40 overflow-hidden"
+                        >
+                          <div className="px-4 py-3 bg-mahogany/5 border-b border-border-warm flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <div className="font-serif text-base sm:text-lg font-bold text-mahogany">
+                                {fam.family}
+                              </div>
+                              <div className="text-xs font-bold text-espresso/75 mt-0.5">
+                                {fam.variants
+                                  .map((v) => `${v.weightLabel} ×${v.qty}`)
+                                  .join("  ·  ")}
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <div className="font-mono text-sm sm:text-base font-black text-mahogany">
+                                {fam.totalQty} pcs · {formatWeightKg(fam.totalGrams)}
+                              </div>
+                              <div className="text-[11px] font-bold text-pine">
+                                Rev {formatINR(fam.revenue)}
+                                {isAdmin
+                                  ? ` · Cost ${formatINR(fam.cost)} · Profit ${formatINR(fam.profit)}`
+                                  : ""}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="divide-y divide-border-warm/60">
+                            {fam.variants.map((v) => (
+                              <div
+                                key={v.key}
+                                className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-white/80 text-xs sm:text-sm"
+                              >
+                                <div className="flex items-center gap-2.5">
+                                  <span className="px-2.5 py-1 rounded-lg bg-mahogany text-parchment font-mono font-extrabold text-xs">
+                                    {v.weightLabel} × {v.qty}
+                                  </span>
+                                  <div>
+                                    <div className="font-bold text-espresso">
+                                      {formatWeightKg(v.totalGrams)} total
+                                    </div>
+                                    <div className="text-[11px] text-espresso/60">
+                                      Across {v.orderCount}{" "}
+                                      {v.orderCount === 1 ? "order" : "orders"}
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="text-right font-mono">
+                                  <div className="font-extrabold text-mahogany">
+                                    {formatINR(v.revenue)}
+                                  </div>
+                                  {isAdmin && (
+                                    <div className="text-[11px] text-pine font-bold">
+                                      Cost {formatINR(v.cost)} · Profit{" "}
+                                      {formatINR(v.profit)}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Whole Orders List Table */}
+                <div className="bg-white rounded-2xl border border-border-warm p-4 sm:p-5 space-y-3 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <h2 className="font-serif text-lg font-bold text-mahogany">
+                      All Included Pre-Orders ({reviewStats.included.length})
+                    </h2>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs sm:text-sm border-collapse">
+                      <thead>
+                        <tr className="border-b border-border-warm text-[11px] uppercase tracking-wider text-espresso/60">
+                          <th className="py-2 pr-3">Order / PIN</th>
+                          <th className="py-2 pr-3">Customer</th>
+                          <th className="py-2 pr-3">Items (Weight × Qty)</th>
+                          <th className="py-2 pr-3 text-right">Total</th>
+                          <th className="py-2 pr-3 text-right">Advance</th>
+                          <th className="py-2 text-right">Balance</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border-warm/60">
+                        {reviewStats.included.map((o) => (
+                          <tr key={o.id} className="hover:bg-parchment/40">
+                            <td className="py-2.5 pr-3 font-mono whitespace-nowrap">
+                              <div className="font-extrabold text-mahogany">
+                                {o.order_no}
+                              </div>
+                              <div className="text-[11px] text-espresso/65">
+                                PIN {o.pickup_code}
+                              </div>
+                            </td>
+                            <td className="py-2.5 pr-3">
+                              <div className="font-bold text-espresso">
+                                {o.customer_name}
+                              </div>
+                              <div className="text-[11px] text-espresso/65 font-mono">
+                                {o.customer_phone}
+                              </div>
+                            </td>
+                            <td className="py-2.5 pr-3">
+                              <div className="space-y-0.5">
+                                {o.items.map((it) => (
+                                  <div key={it.id} className="text-xs">
+                                    <span className="font-semibold">
+                                      {baseCakeName(it.product_name)}
+                                    </span>{" "}
+                                    <span className="font-mono font-extrabold text-mahogany">
+                                      {it.weight_size || ""} ×{it.quantity}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </td>
+                            <td className="py-2.5 pr-3 text-right font-mono font-bold whitespace-nowrap">
+                              {formatINR(o.total)}
+                            </td>
+                            <td className="py-2.5 pr-3 text-right font-mono text-pine font-bold whitespace-nowrap">
+                              {formatINR(o.advance_amount || 0)}
+                            </td>
+                            <td className="py-2.5 text-right font-mono text-cranberry font-bold whitespace-nowrap">
+                              {formatINR(
+                                o.balance_amount ??
+                                  Math.max(0, o.total - (o.advance_amount || 0))
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        ) : tab === "verify" && isAdmin ? (
           <div className="space-y-4">
             {loading ? (
               <div className="bg-white rounded-2xl border border-border-warm p-10 text-center text-sm text-espresso/60">
