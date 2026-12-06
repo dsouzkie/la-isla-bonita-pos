@@ -1219,181 +1219,6 @@ export function CustomerFlow({
                 No screenshot needed · Instant 4-digit Pickup PIN &amp; confirmed email
               </p>
             </div>
-
-            {/* Secondary Collapsible Option: Manual UPI QR + Screenshot */}
-            <div className="border-t border-border-warm dark:border-white/10 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowManualUpi((v) => !v)}
-                className="w-full py-2 text-xs font-bold text-espresso/75 dark:text-cream/75 hover:text-wine dark:hover:text-gold flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <span>
-                  {showManualUpi
-                    ? "Hide Manual UPI QR option"
-                    : "Or pay manually via UPI QR + Screenshot"}
-                </span>
-                {showManualUpi ? (
-                  <ChevronUp className="w-4 h-4" />
-                ) : (
-                  <ChevronDown className="w-4 h-4" />
-                )}
-              </button>
-            </div>
-
-            {showManualUpi && (
-              <>
-            {/* Plain Personal UPI QR + Big Clear Amount Box */}
-            <div className="flex flex-col items-center gap-3 p-3.5 rounded-xl bg-cream dark:bg-white/5 border border-border-warm dark:border-white/10">
-              {/* Huge Amount to Pay Box */}
-              <div className="w-full py-3 px-4 rounded-xl bg-mahogany text-cream text-center shadow-sm space-y-0.5">
-                <div className="text-[10px] uppercase tracking-[0.18em] text-gold font-extrabold">
-                  Exact Amount to Enter &amp; Pay Now
-                </div>
-                <div className="font-mono text-3xl sm:text-4xl font-black tracking-tight text-white">
-                  {formatINR(pricing.advance)}
-                </div>
-                <div className="text-[11px] text-cream/80">
-                  Scan QR or copy UPI ID, then enter <strong>{formatINR(pricing.advance)}</strong>
-                </div>
-              </div>
-
-              {qrUrl ? (
-                <img
-                  src={qrUrl}
-                  alt={`UPI QR for ${config.payee_name}`}
-                  className="w-44 h-44 sm:w-52 sm:h-52 rounded-xl bg-white p-1.5 border border-border-warm shadow-xs"
-                />
-              ) : (
-                <div className="w-44 h-44 sm:w-52 sm:h-52 rounded-xl bg-white/50 flex items-center justify-center text-xs">
-                  Generating QR…
-                </div>
-              )}
-
-              <div className="text-center text-xs space-y-1">
-                <div className="font-bold text-mahogany dark:text-gold">
-                  Payee: {config.payee_name}
-                </div>
-                <div className="text-[11px] opacity-70">
-                  UPI app may show banking name: <strong>Maria Sheetal</strong>
-                </div>
-                <div className="inline-flex items-center gap-1.5 max-w-full px-3 py-1.5 rounded-xl bg-white dark:bg-black/30 border border-border-warm dark:border-white/15 font-mono text-xs break-all">
-                  <span>{config.upi_id}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(config.upi_id);
-                      setCopiedUpi(true);
-                      setTimeout(() => setCopiedUpi(false), 2000);
-                    }}
-                    className="p-1 text-wine dark:text-gold cursor-pointer"
-                    aria-label="Copy UPI ID"
-                  >
-                    {copiedUpi ? (
-                      <Check className="w-4 h-4 text-pine" />
-                    ) : (
-                      <Copy className="w-4 h-4" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard?.writeText(config.upi_id);
-                  setCopiedUpi(true);
-                  setTimeout(() => setCopiedUpi(false), 3000);
-                }}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-xl bg-pine hover:bg-pine/90 text-white font-extrabold text-sm shadow-sm cursor-pointer"
-              >
-                {copiedUpi ? (
-                  <>
-                    <Check className="w-4 h-4" />
-                    <span>Copied! Now paste in GPay / PhonePe / Paytm</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-4 h-4" />
-                    <span>Copy UPI ID ({config.upi_id})</span>
-                  </>
-                )}
-              </button>
-
-              <div className="w-full text-left p-2.5 rounded-xl bg-white/80 dark:bg-black/25 border border-border-warm dark:border-white/10 text-[11px] leading-relaxed space-y-1">
-                <div>
-                  <strong>Paying on this phone?</strong> Tap <strong>Copy UPI ID</strong> above → open <strong>GPay / PhonePe / Paytm</strong> → tap <strong>Pay UPI ID</strong> → paste <strong className="font-mono">{config.upi_id}</strong> &amp; pay <strong>{formatINR(pricing.advance)}</strong>.
-                </div>
-                <div className="opacity-75">
-                  <strong>Using another phone?</strong> Simply scan the QR code above.
-                </div>
-              </div>
-            </div>
-
-            {/* Screenshot Upload (Mandatory) */}
-            <div className="space-y-2.5">
-              <div className="space-y-1">
-                <label className="block text-xs font-bold text-mahogany dark:text-gold">
-                  Upload Payment Screenshot * (required to submit)
-                </label>
-                <p className="text-[11px] font-semibold text-wine dark:text-rose-300 bg-wine/8 dark:bg-wine/20 border border-wine/20 rounded-lg px-2.5 py-1.5">
-                  Note: Your order will not be valid if a clear payment screenshot is not uploaded.
-                </p>
-              </div>
-
-              <label className="flex flex-col items-center justify-center gap-2 p-5 rounded-2xl border-2 border-dashed border-wine/40 bg-cream/60 dark:bg-white/5 cursor-pointer hover:bg-cream">
-                <Upload className="w-6 h-6 text-wine dark:text-gold" />
-                <span className="text-xs font-bold text-center">
-                  {screenshotPreview
-                    ? "Tap to change payment screenshot"
-                    : "Tap to upload screenshot from gallery or camera"}
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
-              </label>
-
-              {screenshotPreview && (
-                <div className="rounded-2xl overflow-hidden border border-pine/40 bg-black/5 p-2 text-center">
-                  <img
-                    src={screenshotPreview}
-                    alt="Payment screenshot preview"
-                    className="max-h-60 mx-auto rounded-xl object-contain"
-                  />
-                  <span className="inline-block mt-1.5 text-[11px] font-bold text-pine dark:text-emerald-300">
-                    ✓ Screenshot attached
-                  </span>
-                </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-bold mb-1">
-                  UPI Transaction ID / UTR (optional)
-                </label>
-                <input
-                  type="text"
-                  value={upiTxnId}
-                  onChange={(e) => setUpiTxnId(e.target.value)}
-                  placeholder="e.g. 432198765432"
-                  className="w-full min-h-[48px] px-3.5 rounded-xl bg-cream dark:bg-white/5 border border-border-warm dark:border-white/15 font-mono text-base"
-                />
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={!screenshotPreview || !pickupAgreed || submitting}
-              onClick={handleSubmitOrder}
-              className="w-full py-3.5 min-h-[48px] rounded-2xl bg-wine hover:bg-wine-hover text-white font-extrabold text-base shadow-lg disabled:opacity-45 cursor-pointer"
-            >
-              {submitting
-                ? "Submitting Pre-Order…"
-                : "Submit Manual UPI Pre-Order"}
-            </button>
-              </>
-            )}
           </div>
         </main>
       )}
@@ -1698,21 +1523,23 @@ export function CustomerFlow({
               {activePolicy === "refund" && (
                 <>
                   <p>
-                    <strong>Cancellations:</strong> Because all festive cakes are
-                    freshly baked in small batches to order, cancellation requests
-                    must be made at least 48 hours before the pickup date (on or
-                    before 16 December 2026) by calling or WhatsApping{" "}
-                    {config.support_phone}.
+                    <strong>No Cancellations &amp; No Refunds:</strong> All
+                    festive cakes from La Isla Bonita × Marcelino&apos;s are
+                    freshly baked in small batches strictly against confirmed
+                    pre-orders. Once an order is placed and advance payment is
+                    made, <strong>no cancellations or refunds</strong> are
+                    permitted.
                   </p>
                   <p>
-                    <strong>Refunds:</strong> Approved cancellation refunds or
-                    duplicate payment refunds are processed back to the original
-                    payment method within 5–7 business days.
+                    <strong>Pickup Responsibility:</strong> Please collect your
+                    order on <strong>18 December 2026</strong> at the La Isla
+                    Bonita Stall, Jingle Rock 2026. Uncollected orders are
+                    non-refundable due to the perishable nature of baked goods.
                   </p>
                   <p>
-                    <strong>No-shows:</strong> Orders not collected on 18 December
-                    2026 without prior notice are non-refundable due to the
-                    perishable nature of bakery items.
+                    <strong>Duplicate Payment Exception:</strong> In the rare
+                    case of an accidental duplicate charge, contact us at{" "}
+                    {config.support_phone} with both transaction IDs for review.
                   </p>
                 </>
               )}
