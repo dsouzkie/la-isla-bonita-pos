@@ -7,5 +7,8 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application"
+  },
+  "vars": {
+    "RAZORPAY_KEY_ID": "rzp_live_U8k4AmpV85QPmN"
   }
 }

@@ -46,8 +46,14 @@ async function handleCreateOrder(request, env) {
   const keyId = String(env.RAZORPAY_KEY_ID || "").trim();
   const keySecret = String(env.RAZORPAY_KEY_SECRET || "").trim();
   if (!keyId || !keySecret) {
+    const missing = [
+      !keyId ? "RAZORPAY_KEY_ID" : null,
+      !keySecret ? "RAZORPAY_KEY_SECRET" : null,
+    ]
+      .filter(Boolean)
+      .join(" and ");
     return json(
-      { error: "Razorpay keys are not configured on Cloudflare Worker yet." },
+      { error: `Missing ${missing} on Cloudflare Worker.` },
       503
     );
   }
