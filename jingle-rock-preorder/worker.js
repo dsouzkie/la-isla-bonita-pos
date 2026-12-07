@@ -42,7 +42,15 @@ function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
+const PREORDERS_CLOSED = true;
+
 async function handleCreateOrder(request, env) {
+  if (PREORDERS_CLOSED) {
+    return json(
+      { error: "Pre-orders are currently closed — we're out of stock and will be back soon!" },
+      403
+    );
+  }
   const keyId = String(env.RAZORPAY_KEY_ID || "").trim();
   const keySecret = String(env.RAZORPAY_KEY_SECRET || "").trim();
   if (!keyId || !keySecret) {

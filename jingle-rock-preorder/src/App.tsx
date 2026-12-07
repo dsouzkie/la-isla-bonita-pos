@@ -7,6 +7,9 @@ import {
   type PublicConfig,
 } from "./lib/api";
 
+// Flip to false whenever you want to re-open pre-orders
+const PREORDERS_CLOSED = true;
+
 export default function App() {
   const [config, setConfig] = useState<PublicConfig>(FALLBACK_PUBLIC_CONFIG);
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -39,6 +42,55 @@ export default function App() {
 
   if (isAdminRoute) {
     return <AdminPortal />;
+  }
+
+  if (PREORDERS_CLOSED) {
+    return (
+      <div className="min-h-screen bg-[#160e0e] text-[#FAF3E8] flex flex-col items-center justify-center px-5 py-10 text-center">
+        <div className="max-w-md w-full bg-[#221716] border border-white/10 rounded-3xl p-7 sm:p-9 shadow-2xl space-y-5">
+          <img
+            src="/images/la-isla-bonita.png"
+            alt="La Isla Bonita"
+            className="w-20 h-20 rounded-full object-cover mx-auto border-2 border-[#D4A64A] shadow-lg"
+          />
+          <div className="space-y-1.5">
+            <span className="inline-block px-3 py-1 rounded-full bg-red-500/20 border border-red-400/40 text-red-300 text-[11px] font-extrabold uppercase tracking-widest">
+              Pre-Orders Closed
+            </span>
+            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#D4A64A] pt-1">
+              We&apos;re Out of Stock!
+            </h1>
+            <p className="text-sm sm:text-base text-[#FAF3E8]/85 leading-relaxed pt-1">
+              Thank you for the overwhelming love for{" "}
+              <strong>Marcelino&apos;s Festive Cakes</strong> by{" "}
+              <strong>La Isla Bonita</strong>. Pre-orders are currently closed —
+              we&apos;ll be back soon!
+            </p>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-white/5 border border-white/10 text-xs text-[#FAF3E8]/80 space-y-1.5 text-left">
+            <div className="font-bold text-[#D4A64A] text-center">
+              Already Pre-Ordered?
+            </div>
+            <p className="text-center leading-relaxed">
+              Your confirmed order &amp; 4-digit Pickup PIN remain 100% valid for{" "}
+              <strong>18 December 2026</strong> at{" "}
+              <strong>La Isla Bonita Stall · Jingle Rock 2026</strong> (St.
+              John&apos;s Medical College &amp; Hospital).
+            </p>
+          </div>
+
+          <a
+            href="https://wa.me/917829000325"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center w-full py-3.5 px-5 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-extrabold text-sm shadow-md"
+          >
+            Questions? WhatsApp +91 7829000325
+          </a>
+        </div>
+      </div>
+    );
   }
 
   return (
