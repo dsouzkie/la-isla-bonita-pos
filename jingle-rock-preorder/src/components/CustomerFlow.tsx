@@ -636,11 +636,11 @@ export function CustomerFlow({
             <div className="relative z-10 flex flex-col items-center gap-1">
               <div className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gold/25 border border-gold/60 text-gold text-[11px] font-extrabold">
                 <span>
-                  🎄 Flat {config.discount_percent}% OFF · Limited Time Only · Closes 17 Dec
+                  🎄 Special Stock Release · {config.discount_percent}% OFF Christmas Sale · Limited Time Only
                 </span>
               </div>
               <p className="text-[11px] font-semibold text-gold/95">
-                Pre-order exclusive · Offer won&apos;t be available at the stall
+                Pre-orders only · Pickups only at our stall · Limited stock
               </p>
             </div>
 

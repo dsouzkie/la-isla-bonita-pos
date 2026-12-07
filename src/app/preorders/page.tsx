@@ -560,11 +560,14 @@ export default function PreordersPage() {
 
       // Exact Razorpay fee logic:
       // - Special / Bulk non-Razorpay orders -> ₹0 fee
+      // - New 5% Special Stock Release orders (discount_percent <= 5): RZP 2.36% is already built into the price -> ₹0 extra deduction
       // - First 11 pre-orders (JR-0001..JR-0011): 20% advance was personal UPI (₹0 fee); 2.36% only on 80% balance
-      // - JR-0012+ (Razorpay orders): 2.36% on full 100% order total
+      // - Old 10%-off Razorpay orders (JR-0012+): 2.36% on full 100% order total
       const seqMatch = o.order_no.match(/JR-0*(\d+)/i);
       const orderSeq = seqMatch ? parseInt(seqMatch[1], 10) : 9999;
       if (o.is_bulk_order || o.delivery_address) {
+        estRazorpayFee += 0;
+      } else if (Number(o.discount_percent ?? 10) <= 5) {
         estRazorpayFee += 0;
       } else if (orderSeq <= 11) {
         estRazorpayFee += orderBal * 0.0236;

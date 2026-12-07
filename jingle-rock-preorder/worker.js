@@ -42,7 +42,7 @@ function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
-const PREORDERS_CLOSED = true;
+const PREORDERS_CLOSED = false;
 
 async function handleCreateOrder(request, env) {
   if (PREORDERS_CLOSED) {
@@ -110,7 +110,7 @@ async function handleCreateOrder(request, env) {
     subtotal = round2(subtotal + unit * qty);
   }
 
-  const discPct = Number(cfg.discount_percent ?? 10);
+  const discPct = Number(cfg.discount_percent ?? 5);
   const advPct = Number(cfg.advance_percent ?? 20);
   const discount = round2(subtotal * (discPct / 100));
   const total = round2(subtotal - discount);

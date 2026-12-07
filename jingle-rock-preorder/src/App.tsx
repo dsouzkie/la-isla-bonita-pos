@@ -7,8 +7,8 @@ import {
   type PublicConfig,
 } from "./lib/api";
 
-// Flip to false whenever you want to re-open pre-orders
-const PREORDERS_CLOSED = true;
+// Flip to true to close pre-orders temporarily
+const PREORDERS_CLOSED = false;
 
 export default function App() {
   const [config, setConfig] = useState<PublicConfig>(FALLBACK_PUBLIC_CONFIG);

@@ -95,7 +95,8 @@ function doPost(e) {
         '<div style="font-family:Georgia,serif;max-width:540px;margin:0 auto;background:#FFFDF9;border:1px solid #E5D4C0;border-radius:16px;overflow:hidden;">' +
         '<div style="background:' + (isVerified ? "#1B4332" : "#3B1C1A") + ';color:#FFFDF9;padding:24px;text-align:center;">' +
         '<div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#D4AF37;font-weight:700;">La Isla Bonita &times; Marcelino\'s</div>' +
-        '<h1 style="margin:6px 0 0;font-size:23px;">' + headerTitle + "</h1>" +
+        '<div style="display:inline-block;margin-top:8px;padding:4px 10px;border-radius:999px;background:rgba(212,175,55,0.2);border:1px solid rgba(212,175,55,0.6);font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#F8E192;font-weight:800;">Special Stock Release &middot; 5% OFF Christmas Sale (Limited Time Pre-Order &middot; Pickup Only)</div>' +
+        '<h1 style="margin:8px 0 0;font-size:23px;">' + headerTitle + "</h1>" +
         '<div style="font-size:12px;color:#F3E5D0;margin-top:4px;">La Isla Bonita Stall &middot; Jingle Rock 2026 &middot; 18 December 2026</div>' +
         "</div>" +
         '<div style="padding:24px;font-family:Arial,sans-serif;color:#2B1914;">' +
@@ -117,7 +118,7 @@ function doPost(e) {
         "</div>" +
         '<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px;">' + rows + "</table>" +
         '<div style="background:#F7EFE4;border-radius:12px;padding:14px;font-size:13px;line-height:1.8;">' +
-        '<div>Order Total (after 10% off): <strong>&#8377;' + (data.discountedTotal || 0) + "</strong></div>" +
+        '<div>Order Total (Special Stock Release · 5% OFF Christmas Sale): <strong>&#8377;' + (data.discountedTotal || 0) + "</strong></div>" +
         '<div style="color:#1B5E20;">20% Advance Paid: <strong>&#8377;' + (data.advancePaid || 0) + "</strong></div>" +
         '<div style="color:#8B1E24;font-size:15px;font-weight:700;">80% Balance Due at Pickup: &#8377;' + (data.balanceDue || 0) + "</div>" +
         "</div>" +

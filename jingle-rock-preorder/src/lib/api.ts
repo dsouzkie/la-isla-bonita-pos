@@ -31,7 +31,7 @@ export interface PublicConfig {
 }
 
 export const FALLBACK_PUBLIC_CONFIG: PublicConfig = {
-  discount_percent: 10,
+  discount_percent: 5,
   advance_percent: 20,
   upi_id: "mariamosesdsouza@oksbi",
   payee_name: "La Isla Bonita",
