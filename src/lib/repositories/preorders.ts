@@ -50,6 +50,7 @@ export interface PreorderRecord {
   balance_amount?: number;
   whatsapp_confirmed_sent_at?: string | null;
   reminder_sent_at?: string | null;
+  delivered_at?: string | null;
   invoice_id: string | null;
   created_at: string;
   items: PreorderItemRecord[];
@@ -340,6 +341,41 @@ export async function unmarkPreorderT1Sent(id: string): Promise<void> {
     p_preorder_id: id,
   });
   if (error) throw new Error(error.message);
+}
+
+export async function adminMarkBulkPaid(preorderId: string): Promise<{
+  invoice_id: string;
+  invoice_number: string;
+  final_total?: number;
+}> {
+  if (!isSupabaseConfigured()) {
+    throw new Error("Requires live Supabase connection.");
+  }
+  const supabase = getSupabaseBrowserClient()!;
+  const { data, error } = await supabase.rpc("admin_mark_bulk_paid", {
+    p_preorder_id: preorderId,
+  });
+  if (error) throw new Error(error.message);
+  return data as {
+    invoice_id: string;
+    invoice_number: string;
+    final_total?: number;
+  };
+}
+
+export async function adminMarkBulkDelivered(preorderId: string): Promise<{
+  order_no: string;
+  delivered?: boolean;
+}> {
+  if (!isSupabaseConfigured()) {
+    throw new Error("Requires live Supabase connection.");
+  }
+  const supabase = getSupabaseBrowserClient()!;
+  const { data, error } = await supabase.rpc("admin_mark_bulk_delivered", {
+    p_preorder_id: preorderId,
+  });
+  if (error) throw new Error(error.message);
+  return data as { order_no: string; delivered?: boolean };
 }
 
 export async function adminCreateBulkPreorder(input: {

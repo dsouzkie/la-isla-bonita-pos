@@ -77,7 +77,12 @@ export default function InvoicesPage() {
       setEmailQueue(eq);
       setSettings(setts);
       setAdvancePreorders(
-        pos.filter((p) => p.status === "booked" || p.status === "ready")
+        pos.filter(
+          (p) =>
+            !p.is_bulk_order &&
+            !p.delivery_address &&
+            (p.status === "booked" || p.status === "ready")
+        )
       );
     } finally {
       setLoading(false);

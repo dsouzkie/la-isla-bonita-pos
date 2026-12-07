@@ -32,8 +32,9 @@ import {
   adminApprovePreorder,
   adminCreateBulkPreorder,
   adminListPreorders,
+  adminMarkBulkDelivered,
+  adminMarkBulkPaid,
   adminRejectPreorder,
-  completePreorderPickup,
   findPreorders,
   markPreorderT1Sent,
   markPreorderWhatsAppSent,
@@ -53,7 +54,27 @@ type ViewTab =
   | "wa_confirmed"
   | "t1_sent"
   | "bulk"
+  | "delivery"
   | "closed";
+
+function buildDeliveredWhatsAppUrl(params: {
+  phone: string;
+  customerName: string;
+  orderNo: string;
+  itemsSummary: string;
+}): string {
+  const digits = params.phone.replace(/\D/g, "").slice(-10);
+  const msg = [
+    `Hi ${params.customerName}! 🎄✨`,
+    ``,
+    `Your *Marcelino's Festive Cakes* order (*${params.orderNo}*) has been *successfully delivered*! 🍰`,
+    `• Items: ${params.itemsSummary}`,
+    ``,
+    `Thank you so much for ordering with *La Isla Bonita × Marcelino's*. Wishing you and your family a very Merry Christmas! 🎅✨`,
+    `— La Isla Bonita (+91 7829000325)`,
+  ].join("\n");
+  return `https://wa.me/91${digits}?text=${encodeURIComponent(msg)}`;
+}
 
 function parseWeightGrams(weightSize: string | null | undefined, name: string): number {
   const src = `${weightSize || ""} ${name || ""}`.toLowerCase();
@@ -291,17 +312,19 @@ export default function PreordersPage() {
     let confirmed = 0;
     let t1Sent = 0;
     let bulk = 0;
+    let delivery = 0;
     for (const o of orders) {
       if (!["booked", "ready"].includes(o.status)) continue;
       if (o.is_bulk_order || o.delivery_address) {
-        bulk++;
+        if (o.invoice_id) delivery++;
+        else bulk++;
         continue; // Keep Bulk / Special Orders completely separate from regular stall Pre-Orders
       }
       if (!o.whatsapp_confirmed_sent_at) pending++;
       else if (!o.reminder_sent_at) confirmed++;
       else t1Sent++;
     }
-    return { pending, confirmed, t1Sent, bulk };
+    return { pending, confirmed, t1Sent, bulk, delivery };
   }, [orders]);
 
   const handleMarkWaSent = async (po: PreorderRecord) => {
@@ -396,27 +419,17 @@ export default function PreordersPage() {
   };
 
   const handleReceiveSpecialFullPayment = async (po: PreorderRecord) => {
-    const bal = Number(
-      po.balance_amount ?? Math.max(0, Number(po.total || 0) - Number(po.advance_amount || 0))
-    );
     const ok = window.confirm(
-      `Confirm FULL PAYMENT received for ${po.order_no} (${po.customer_name})?\n\nTotal: ${formatINR(po.total)} (Advance: ${formatINR(po.advance_amount || 0)}, Balance: ${formatINR(bal)})\n\nThis will deduct stock, create the combined Final Invoice, add full revenue to Brand Analytics & Settlement, and move the order to Completed.`
+      `Mark FULL PAYMENT received for ${po.order_no} (${po.customer_name}) — ${formatINR(po.total)}?\n\nThis will generate the Final Invoice under Jingle Rock Pre Orders, add ${formatINR(po.total)} to Marcelino's revenue & profit, and move the order to the Delivery tab (stock deducts when marked Delivered).`
     );
     if (!ok) return;
     setCompletingSpecialId(po.id);
     setToast(null);
     try {
-      const inv = await completePreorderPickup({
-        preorderId: po.id,
-        paymentMode: "Cash",
-        payments: bal > 0 ? [{ mode: "Cash", amount: bal }] : [],
-        upiAccountId: null,
-        paymentRef: `SPECIAL-${po.order_no}`,
-        clientOfflineId: `preorder-${po.id}`,
-      });
+      const inv = await adminMarkBulkPaid(po.id);
       setToast({
         type: "ok",
-        text: `${po.order_no} marked Full Payment Received! Final Invoice ${inv.invoice_number} (${formatINR(inv.final_total)}) added to revenue & stock deducted.`,
+        text: `${po.order_no} marked Paid! Final Invoice ${inv.invoice_number} created & moved to Delivery tab.`,
       });
       await loadAll();
     } catch (err) {
@@ -425,7 +438,34 @@ export default function PreordersPage() {
         text:
           err instanceof Error
             ? err.message
-            : "Could not complete full payment for this special order.",
+            : "Could not mark full payment for this bulk order.",
+      });
+    } finally {
+      setCompletingSpecialId(null);
+    }
+  };
+
+  const handleMarkBulkDelivered = async (po: PreorderRecord) => {
+    const ok = window.confirm(
+      `Mark ${po.order_no} (${po.customer_name}) as DELIVERED?\n\nThis will deduct its cakes from Reserved Pickup Stock and move the order to Completed.`
+    );
+    if (!ok) return;
+    setCompletingSpecialId(po.id);
+    setToast(null);
+    try {
+      await adminMarkBulkDelivered(po.id);
+      setToast({
+        type: "ok",
+        text: `${po.order_no} marked Delivered & deducted from Reserved Pickup Stock!`,
+      });
+      await loadAll();
+    } catch (err) {
+      setToast({
+        type: "err",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Could not mark order as delivered.",
       });
     } finally {
       setCompletingSpecialId(null);
@@ -451,7 +491,10 @@ export default function PreordersPage() {
         if (isBulk || !["booked", "ready"].includes(o.status) || !o.reminder_sent_at)
           return false;
       } else if (tab === "bulk") {
-        if (!["booked", "ready"].includes(o.status) || !isBulk)
+        if (!["booked", "ready"].includes(o.status) || !isBulk || Boolean(o.invoice_id))
+          return false;
+      } else if (tab === "delivery") {
+        if (!["booked", "ready"].includes(o.status) || !isBulk || !o.invoice_id)
           return false;
       } else if (tab === "closed") {
         if (["booked", "ready"].includes(o.status)) return false;
@@ -992,6 +1035,7 @@ export default function PreordersPage() {
                   { id: "wa_confirmed", label: "2. WA Confirmed / T-1", count: waCounts.confirmed },
                   { id: "t1_sent", label: "3. Final Pickup (T-1 Sent)", count: waCounts.t1Sent },
                   { id: "bulk", label: "Bulk / Special Orders", count: waCounts.bulk },
+                  { id: "delivery", label: "Delivery", count: waCounts.delivery },
                   { id: "closed", label: "Completed / Cancelled", count: null },
                 ] as const)
               : ([
@@ -1421,59 +1465,65 @@ export default function PreordersPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 pt-1">
-                        {["booked", "ready"].includes(po.status) && (
-                          <Link
-                            href={`/pos?pickup=${encodeURIComponent(po.order_no)}`}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-pine text-white font-bold text-xs"
-                          >
-                            <span>Collect in POS</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </Link>
-                        )}
-                        {po.status === "booked" && (
-                          <button
-                            type="button"
-                            onClick={() => handleStatusChange(po, "ready")}
-                            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-mahogany text-parchment font-bold text-xs cursor-pointer"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Mark Ready</span>
-                          </button>
-                        )}
-                        {["booked", "ready"].includes(po.status) && !po.whatsapp_confirmed_sent_at && (
-                          <>
-                            <a
-                              href={buildVerifiedWhatsAppUrl({
-                                phone: po.customer_phone,
-                                customerName: po.customer_name,
-                                orderNo: po.order_no,
-                                pickupPin: po.pickup_code,
-                                itemsSummary: po.items
-                                  .map((it) => `${it.product_name} × ${it.quantity}`)
-                                  .join(", "),
-                                advancePaid: Number(po.advance_amount ?? 0),
-                                balanceDue: Number(po.balance_amount ?? po.total),
-                              })}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={() => handleMarkWaSent(po)}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold text-xs shadow-xs"
+                        {["booked", "ready"].includes(po.status) &&
+                          !(po.is_bulk_order || po.delivery_address) && (
+                            <Link
+                              href={`/pos?pickup=${encodeURIComponent(po.order_no)}`}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-pine text-white font-bold text-xs"
                             >
-                              <Share2 className="w-3.5 h-3.5" />
-                              <span>Send Verified on WhatsApp</span>
-                            </a>
+                              <span>Collect in POS</span>
+                              <ArrowRight className="w-3.5 h-3.5" />
+                            </Link>
+                          )}
+                        {po.status === "booked" &&
+                          !(po.is_bulk_order || po.delivery_address) && (
                             <button
                               type="button"
-                              onClick={() => handleMarkWaSent(po)}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-mahogany hover:bg-mahogany/90 text-parchment font-bold text-xs shadow-xs cursor-pointer"
+                              onClick={() => handleStatusChange(po, "ready")}
+                              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-mahogany text-parchment font-bold text-xs cursor-pointer"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>Done ✓</span>
+                              <span>Mark Ready</span>
                             </button>
-                          </>
-                        )}
+                          )}
+                        {["booked", "ready"].includes(po.status) &&
+                          !(po.is_bulk_order || po.delivery_address) &&
+                          !po.whatsapp_confirmed_sent_at && (
+                            <>
+                              <a
+                                href={buildVerifiedWhatsAppUrl({
+                                  phone: po.customer_phone,
+                                  customerName: po.customer_name,
+                                  orderNo: po.order_no,
+                                  pickupPin: po.pickup_code,
+                                  itemsSummary: po.items
+                                    .map((it) => `${it.product_name} × ${it.quantity}`)
+                                    .join(", "),
+                                  advancePaid: Number(po.advance_amount ?? 0),
+                                  balanceDue: Number(po.balance_amount ?? po.total),
+                                })}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => handleMarkWaSent(po)}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold text-xs shadow-xs"
+                              >
+                                <Share2 className="w-3.5 h-3.5" />
+                                <span>Send Verified on WhatsApp</span>
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => handleMarkWaSent(po)}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-mahogany hover:bg-mahogany/90 text-parchment font-bold text-xs shadow-xs cursor-pointer"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>Done ✓</span>
+                              </button>
+                            </>
+                          )}
+                        {/* Bulk / Special Orders: Unpaid -> Received Full Payment (generates invoice + moves to Delivery) */}
                         {["booked", "ready"].includes(po.status) &&
                           (po.is_bulk_order || po.delivery_address) &&
+                          !po.invoice_id &&
                           isAdmin && (
                             <button
                               type="button"
@@ -1484,12 +1534,50 @@ export default function PreordersPage() {
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               <span>
                                 {completingSpecialId === po.id
-                                  ? "Completing…"
+                                  ? "Generating Invoice…"
                                   : "Received Full Payment"}
                               </span>
                             </button>
                           )}
+                        {/* Delivery Tab (Paid Bulk Orders): Mark Delivered (deducts reserved stock) + Send Delivered WhatsApp */}
                         {["booked", "ready"].includes(po.status) &&
+                          (po.is_bulk_order || po.delivery_address) &&
+                          Boolean(po.invoice_id) &&
+                          isAdmin && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={completingSpecialId === po.id}
+                                onClick={() => handleMarkBulkDelivered(po)}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-pine hover:bg-pine/90 text-white font-extrabold text-xs shadow-xs cursor-pointer disabled:opacity-50"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>
+                                  {completingSpecialId === po.id
+                                    ? "Updating…"
+                                    : "Mark Delivered (Deduct Stock)"}
+                                </span>
+                              </button>
+                              <a
+                                href={buildDeliveredWhatsAppUrl({
+                                  phone: po.customer_phone,
+                                  customerName: po.customer_name,
+                                  orderNo: po.order_no,
+                                  itemsSummary: po.items
+                                    .map((it) => `${it.product_name} × ${it.quantity}`)
+                                    .join(", "),
+                                })}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold text-xs shadow-xs"
+                              >
+                                <Share2 className="w-3.5 h-3.5" />
+                                <span>Send Delivered WhatsApp</span>
+                              </a>
+                            </>
+                          )}
+                        {["booked", "ready"].includes(po.status) &&
+                          !(po.is_bulk_order || po.delivery_address) &&
                           po.whatsapp_confirmed_sent_at &&
                           !po.reminder_sent_at && (
                             <>
