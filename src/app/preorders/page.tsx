@@ -293,7 +293,10 @@ export default function PreordersPage() {
     let bulk = 0;
     for (const o of orders) {
       if (!["booked", "ready"].includes(o.status)) continue;
-      if (o.is_bulk_order || o.delivery_address) bulk++;
+      if (o.is_bulk_order || o.delivery_address) {
+        bulk++;
+        continue; // Keep Bulk / Special Orders completely separate from regular stall Pre-Orders
+      }
       if (!o.whatsapp_confirmed_sent_at) pending++;
       else if (!o.reminder_sent_at) confirmed++;
       else t1Sent++;
@@ -432,24 +435,23 @@ export default function PreordersPage() {
   const filteredOrders = useMemo(() => {
     const q = search.trim().toLowerCase();
     return orders.filter((o) => {
+      const isBulk = Boolean(o.is_bulk_order || o.delivery_address);
       if (tab === "wa_pending") {
-        if (!["booked", "ready"].includes(o.status) || o.whatsapp_confirmed_sent_at)
+        if (isBulk || !["booked", "ready"].includes(o.status) || o.whatsapp_confirmed_sent_at)
           return false;
       } else if (tab === "wa_confirmed") {
         if (
+          isBulk ||
           !["booked", "ready"].includes(o.status) ||
           !o.whatsapp_confirmed_sent_at ||
           o.reminder_sent_at
         )
           return false;
       } else if (tab === "t1_sent") {
-        if (!["booked", "ready"].includes(o.status) || !o.reminder_sent_at)
+        if (isBulk || !["booked", "ready"].includes(o.status) || !o.reminder_sent_at)
           return false;
       } else if (tab === "bulk") {
-        if (
-          !["booked", "ready"].includes(o.status) ||
-          (!o.is_bulk_order && !o.delivery_address)
-        )
+        if (!["booked", "ready"].includes(o.status) || !isBulk)
           return false;
       } else if (tab === "closed") {
         if (["booked", "ready"].includes(o.status)) return false;
@@ -503,11 +505,14 @@ export default function PreordersPage() {
       prodByName.set(p.name.trim().toLowerCase(), p);
     }
 
+    // Exclude Bulk / Special Orders from regular Pre-Order Stats (they have their own separate Bulk Orders tab)
     const included = orders.filter(
       (o) =>
-        o.status === "booked" ||
-        o.status === "ready" ||
-        o.status === "picked_up"
+        !o.is_bulk_order &&
+        !o.delivery_address &&
+        (o.status === "booked" ||
+          o.status === "ready" ||
+          o.status === "picked_up")
     );
 
     let totalOrders = included.length;
@@ -986,7 +991,7 @@ export default function PreordersPage() {
                   { id: "wa_pending", label: "1. Send WhatsApp", count: waCounts.pending },
                   { id: "wa_confirmed", label: "2. WA Confirmed / T-1", count: waCounts.confirmed },
                   { id: "t1_sent", label: "3. Final Pickup (T-1 Sent)", count: waCounts.t1Sent },
-                  { id: "bulk", label: "Special Pre-Orders", count: waCounts.bulk },
+                  { id: "bulk", label: "Bulk / Special Orders", count: waCounts.bulk },
                   { id: "closed", label: "Completed / Cancelled", count: null },
                 ] as const)
               : ([
