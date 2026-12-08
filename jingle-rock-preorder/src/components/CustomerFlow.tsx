@@ -633,19 +633,19 @@ export function CustomerFlow({
               />
             </div>
 
-            <div className="relative z-10 flex flex-col items-center gap-1">
+            <div className="relative z-10 flex flex-col items-center gap-1.5">
               <div className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gold/25 border border-gold/60 text-gold text-[11px] font-extrabold">
                 <span>
-                  🎄 Special Stock Release · {config.discount_percent}% OFF Christmas Sale · Limited Time Only
+                  🎄 Christmas Encore Batch · {config.discount_percent}% OFF · Going Fast!
                 </span>
               </div>
-              <p className="text-[11px] font-semibold text-gold/95">
-                Pre-orders only · Pickups only at our stall · Limited stock
+              <p className="text-[11px] font-semibold text-gold/95 max-w-md leading-relaxed">
+                Our previous batch sold out! We&apos;ve released a special limited-time stock of our Royal Velvet Wine Cake · Pre-orders &amp; stall pickups only
               </p>
             </div>
 
             <h1 className="relative z-10 font-serif text-xl sm:text-2xl font-bold leading-snug">
-              Marcelino&apos;s Festive Cakes by La Isla Bonita
+              Marcelino&apos;s Royal Velvet Wine Cake by La Isla Bonita
             </h1>
 
             <p className="relative z-10 text-[11px] sm:text-xs text-cream/90 flex items-center justify-center gap-1 flex-wrap">
@@ -657,45 +657,24 @@ export function CustomerFlow({
             </p>
           </section>
 
-          {/* 2-Cake Quick Selector Cell */}
-          <section className="bg-white dark:bg-[#221716] rounded-2xl border border-border-warm dark:border-white/10 p-3.5 shadow-xs space-y-2.5">
-            <div className="text-center space-y-1">
-              <div className="inline-flex items-center justify-center gap-1.5 flex-wrap">
-                <p className="text-xs font-extrabold uppercase tracking-wider text-wine dark:text-gold">
-                  We Have 2 Cakes This Season
-                </p>
-                <span className="px-2 py-0.5 rounded-full bg-gold/25 border border-gold/60 text-mahogany dark:text-gold text-[10px] font-extrabold">
-                  {config.discount_percent}% OFF
-                </span>
-              </div>
-              <p className="text-[11px] text-espresso/70 dark:text-cream/70">
-                Tap a cake to order
+          {/* Special Wine Cake Encore Release Spotlight */}
+          <section className="bg-white dark:bg-[#221716] rounded-2xl border border-border-warm dark:border-white/10 p-3.5 shadow-xs text-center space-y-1">
+            <div className="inline-flex items-center justify-center gap-1.5 flex-wrap">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-wine dark:text-gold">
+                🍷 Special Limited-Time Wine Cake Batch
               </p>
+              <span className="px-2 py-0.5 rounded-full bg-gold/25 border border-gold/60 text-mahogany dark:text-gold text-[10px] font-extrabold">
+                {config.discount_percent}% OFF Christmas Sale
+              </span>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {CAKES_CATALOG.map((cake: CakeProduct) => (
-                <button
-                  key={cake.id}
-                  type="button"
-                  onClick={() =>
-                    cakeRefs.current[cake.id]?.scrollIntoView({
-                      behavior: "smooth",
-                      block: "start",
-                    })
-                  }
-                  className="flex items-center justify-center px-3 py-3 rounded-xl bg-wine hover:bg-wine-hover text-white shadow-sm text-center transition-colors cursor-pointer"
-                >
-                  <span className="font-serif text-xs sm:text-sm font-bold text-white leading-snug">
-                    {cake.name}
-                  </span>
-                </button>
-              ))}
-            </div>
+            <p className="text-[11px] text-espresso/75 dark:text-cream/75">
+              Previous batch sold out · Limited Wine Cake stock released &amp; selling fast — reserve yours below!
+            </p>
           </section>
 
-          {/* Catalog Cards (2 Cakes x 3 Sizes) */}
+          {/* Catalog Cards (Special Wine Cake Encore Batch Only) */}
           <section className="space-y-4">
-            {CAKES_CATALOG.map((cake: CakeProduct) => {
+            {CAKES_CATALOG.filter((c: CakeProduct) => c.id === "wine").map((cake: CakeProduct) => {
               const curIdx = photoIdx[cake.id] ?? 0;
               const isExpanded = Boolean(expandedDesc[cake.id]);
               return (

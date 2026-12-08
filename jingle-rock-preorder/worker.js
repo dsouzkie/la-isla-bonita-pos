@@ -102,6 +102,15 @@ async function handleCreateOrder(request, env) {
   let subtotal = 0;
   for (const it of items) {
     const sku = String(it.sku || "").toUpperCase();
+    if (sku.startsWith("PLUM")) {
+      return json(
+        {
+          error:
+            "Rich Rum Plum Cake is currently sold out! Only our Special Christmas Encore Batch of Royal Velvet Wine Cake is open for pre-order.",
+        },
+        400
+      );
+    }
     const qty = Number(it.qty || 0);
     const unit = priceMap.get(sku);
     if (!unit || qty < 1 || qty > 50) {
