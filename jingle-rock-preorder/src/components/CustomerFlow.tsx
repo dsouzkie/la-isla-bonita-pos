@@ -474,7 +474,7 @@ export function CustomerFlow({
         const errObj = failResp.error as { description?: string } | undefined;
         setSubmitError(
           errObj?.description ||
-            "Payment failed or cancelled. Please try again or use Manual UPI below."
+            "Payment failed or cancelled. Please try again."
         );
         setRzpLoading(false);
       });

@@ -63,6 +63,7 @@ export function UpiQrCard({
   const [rzpQrId, setRzpQrId] = useState<string | null>(null);
   const [rzpImageUrl, setRzpImageUrl] = useState<string | null>(null);
   const [rzpPaid, setRzpPaid] = useState(false);
+  const [paidRetryNeeded, setPaidRetryNeeded] = useState(false);
   const [rzpLoading, setRzpLoading] = useState(true);
   const [qrError, setQrError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
@@ -184,6 +185,7 @@ export function UpiQrCard({
       if (data.paid && !paidFiredRef.current) {
         paidFiredRef.current = true;
         setRzpPaid(true);
+        setPaidRetryNeeded(false);
         try {
           window.sessionStorage.removeItem(
             `rzp_qr_${reference}_${Math.round(amount * 100)}`
@@ -191,7 +193,11 @@ export function UpiQrCard({
         } catch {
           // ignore
         }
-        onRazorpayPaidRef.current?.();
+        try {
+          await Promise.resolve(onRazorpayPaidRef.current?.());
+        } catch {
+          setPaidRetryNeeded(true);
+        }
       }
     } catch {
       // keep polling
@@ -261,14 +267,41 @@ export function UpiQrCard({
 
       {/* Auto-verification status */}
       {rzpPaid ? (
-        <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider px-4 py-1.5 rounded-full bg-pine text-white">
-          <CheckCircle2 className="w-4 h-4" />
-          <span>Payment Verified!</span>
+        <div className="space-y-2">
+          <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider px-4 py-1.5 rounded-full bg-pine text-white">
+            <CheckCircle2 className="w-4 h-4" />
+            <span>Payment Verified!</span>
+          </div>
+          {paidRetryNeeded && (
+            <div>
+              <button
+                type="button"
+                onClick={() => {
+                  setPaidRetryNeeded(false);
+                  Promise.resolve(onRazorpayPaidRef.current?.()).catch(() =>
+                    setPaidRetryNeeded(true)
+                  );
+                }}
+                className="px-4 py-2 rounded-xl bg-cranberry text-white text-xs font-extrabold cursor-pointer"
+              >
+                Tap to Retry Completing Order
+              </button>
+            </div>
+          )}
         </div>
       ) : rzpQrId ? (
-        <div className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-full bg-pine/10 text-pine">
-          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          <span>Waiting for customer payment · Auto-verifies</span>
+        <div className="flex flex-col items-center gap-1.5">
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-full bg-pine/10 text-pine">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            <span>Waiting for customer payment · Auto-verifies</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => checkQrStatusNow(rzpQrId)}
+            className="text-[11px] font-bold text-espresso/60 hover:text-mahogany underline cursor-pointer"
+          >
+            Re-check status now
+          </button>
         </div>
       ) : null}
     </div>
