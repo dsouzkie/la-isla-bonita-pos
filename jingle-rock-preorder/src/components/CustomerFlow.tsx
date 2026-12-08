@@ -780,73 +780,103 @@ export function CustomerFlow({
                       )}
                     </div>
 
-                    {/* 3 Size Rows */}
+                    {/* Available Size Rows (auto-filters sizes larger than remaining batch capacity) */}
                     <div className="divide-y divide-border-warm dark:divide-white/10 border-t border-border-warm dark:border-white/10">
-                      {cake.variants.map((v) => {
-                        const orig = priceBySku[v.sku] ?? v.originalPrice;
-                        const disc = round2(
-                          orig * (1 - config.discount_percent / 100)
-                        );
-                        const save = round2(orig - disc);
-                        const qty = cart[v.sku] || 0;
+                      {cake.variants
+                        .filter((v) => {
+                          const skuGrams =
+                            v.sku === "WINE-1KG"
+                              ? 1000
+                              : v.sku === "WINE-500"
+                                ? 500
+                                : 250;
+                          const batchRemGrams = Math.round(
+                            Number(config.wine_remaining_kg ?? 11) * 1000
+                          );
+                          return skuGrams <= batchRemGrams;
+                        })
+                        .map((v) => {
+                          const skuGrams =
+                            v.sku === "WINE-1KG"
+                              ? 1000
+                              : v.sku === "WINE-500"
+                                ? 500
+                                : 250;
+                          const batchRemGrams = Math.round(
+                            Number(config.wine_remaining_kg ?? 11) * 1000
+                          );
+                          const currentCartGrams =
+                            (cart["WINE-250"] || 0) * 250 +
+                            (cart["WINE-500"] || 0) * 500 +
+                            (cart["WINE-1KG"] || 0) * 1000;
+                          const canAddMore =
+                            currentCartGrams + skuGrams <= batchRemGrams;
 
-                        return (
-                          <div
-                            key={v.sku}
-                            className="py-2.5 flex items-center justify-between gap-2"
-                          >
-                            <div className="min-w-0 space-y-0.5">
-                              <div className="font-bold text-sm">
-                                {v.shortSize}
+                          const orig = priceBySku[v.sku] ?? v.originalPrice;
+                          const disc = round2(
+                            orig * (1 - config.discount_percent / 100)
+                          );
+                          const save = round2(orig - disc);
+                          const qty = cart[v.sku] || 0;
+
+                          return (
+                            <div
+                              key={v.sku}
+                              className="py-2.5 flex items-center justify-between gap-2"
+                            >
+                              <div className="min-w-0 space-y-0.5">
+                                <div className="font-bold text-sm">
+                                  {v.shortSize}
+                                </div>
+                                <div className="flex flex-wrap items-baseline gap-1.5">
+                                  <span className="text-[11px] line-through text-espresso/50 dark:text-white/45">
+                                    {formatINR(orig)}
+                                  </span>
+                                  <span className="text-base font-extrabold text-wine dark:text-gold">
+                                    {formatINR(disc)}
+                                  </span>
+                                  <span className="px-1.5 py-0.5 rounded bg-pine/15 text-pine dark:text-emerald-300 text-[10px] font-extrabold">
+                                    Save {formatINR(save)}
+                                  </span>
+                                </div>
                               </div>
-                              <div className="flex flex-wrap items-baseline gap-1.5">
-                                <span className="text-[11px] line-through text-espresso/50 dark:text-white/45">
-                                  {formatINR(orig)}
-                                </span>
-                                <span className="text-base font-extrabold text-wine dark:text-gold">
-                                  {formatINR(disc)}
-                                </span>
-                                <span className="px-1.5 py-0.5 rounded bg-pine/15 text-pine dark:text-emerald-300 text-[10px] font-extrabold">
-                                  Save {formatINR(save)}
-                                </span>
-                              </div>
+
+                              {qty === 0 ? (
+                                <button
+                                  type="button"
+                                  disabled={!config.preorders_open || !canAddMore}
+                                  onClick={() => setQty(v.sku, 1)}
+                                  className="min-w-[78px] min-h-[38px] px-3 rounded-lg bg-mahogany hover:bg-wine text-cream font-bold text-xs shadow-xs disabled:opacity-40 cursor-pointer shrink-0"
+                                >
+                                  {canAddMore ? "+ Add" : "Maxed"}
+                                </button>
+                              ) : (
+                                <div className="inline-flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => setQty(v.sku, qty - 1)}
+                                    className="w-9 h-9 rounded-lg border border-border-warm dark:border-white/20 bg-cream dark:bg-white/10 flex items-center justify-center cursor-pointer"
+                                    aria-label="Decrease quantity"
+                                  >
+                                    <Minus className="w-3.5 h-3.5" />
+                                  </button>
+                                  <span className="w-6 text-center font-extrabold text-sm">
+                                    {qty}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    disabled={!canAddMore}
+                                    onClick={() => setQty(v.sku, qty + 1)}
+                                    className="w-9 h-9 rounded-lg bg-wine text-white flex items-center justify-center cursor-pointer disabled:opacity-40"
+                                    aria-label="Increase quantity"
+                                  >
+                                    <Plus className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              )}
                             </div>
-
-                            {qty === 0 ? (
-                              <button
-                                type="button"
-                                disabled={!config.preorders_open}
-                                onClick={() => setQty(v.sku, 1)}
-                                className="min-w-[78px] min-h-[38px] px-3 rounded-lg bg-mahogany hover:bg-wine text-cream font-bold text-xs shadow-xs disabled:opacity-40 cursor-pointer shrink-0"
-                              >
-                                + Add
-                              </button>
-                            ) : (
-                              <div className="inline-flex items-center gap-1 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => setQty(v.sku, qty - 1)}
-                                  className="w-9 h-9 rounded-lg border border-border-warm dark:border-white/20 bg-cream dark:bg-white/10 flex items-center justify-center cursor-pointer"
-                                  aria-label="Decrease quantity"
-                                >
-                                  <Minus className="w-3.5 h-3.5" />
-                                </button>
-                                <span className="w-6 text-center font-extrabold text-sm">
-                                  {qty}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => setQty(v.sku, qty + 1)}
-                                  className="w-9 h-9 rounded-lg bg-wine text-white flex items-center justify-center cursor-pointer"
-                                  aria-label="Increase quantity"
-                                >
-                                  <Plus className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
+                          );
+                        })}
                     </div>
                   </div>
                 </article>
@@ -1478,7 +1508,7 @@ export function CustomerFlow({
                   </p>
                   <p>
                     All prices are listed in Indian Rupees (INR). Pre-order
-                    discounts (10% off) apply exclusively to advance online
+                    discounts ({config.discount_percent}% off) apply exclusively to advance online
                     bookings placed before pre-orders close on 17 December 2026.
                   </p>
                   <p>

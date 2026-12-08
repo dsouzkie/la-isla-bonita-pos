@@ -44,7 +44,7 @@ export default function App() {
     return <AdminPortal />;
   }
 
-  if (PREORDERS_CLOSED) {
+  if (PREORDERS_CLOSED || config.preorders_open === false) {
     return (
       <div className="min-h-screen bg-[#160e0e] text-[#FAF3E8] flex flex-col items-center justify-center px-5 py-10 text-center">
         <div className="max-w-md w-full bg-[#221716] border border-white/10 rounded-3xl p-7 sm:p-9 shadow-2xl space-y-5">
@@ -55,16 +55,16 @@ export default function App() {
           />
           <div className="space-y-1.5">
             <span className="inline-block px-3 py-1 rounded-full bg-red-500/20 border border-red-400/40 text-red-300 text-[11px] font-extrabold uppercase tracking-widest">
-              Pre-Orders Closed
+              Christmas Sale Complete
             </span>
             <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#D4A64A] pt-1">
-              We&apos;re Out of Stock!
+              We Have Reached Our Capacity!
             </h1>
             <p className="text-sm sm:text-base text-[#FAF3E8]/85 leading-relaxed pt-1">
-              Thank you for the overwhelming love for{" "}
+              Thank you so much for the overwhelming love for{" "}
               <strong>Marcelino&apos;s Festive Cakes</strong> by{" "}
-              <strong>La Isla Bonita</strong>. Pre-orders are currently closed —
-              we&apos;ll be back soon!
+              <strong>La Isla Bonita</strong>. Our Special Christmas Sale batch
+              is now completely sold out and pre-orders are closed!
             </p>
           </div>
 

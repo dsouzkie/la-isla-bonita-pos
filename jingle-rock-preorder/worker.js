@@ -94,12 +94,22 @@ async function handleCreateOrder(request, env) {
     return json({ error: "Could not load live cake prices." }, 502);
   }
   const cfg = await cfgRes.json();
+  if (cfg.preorders_open === false) {
+    return json(
+      {
+        error:
+          "Our Christmas Sale batch has reached full capacity! Thank you so much — pre-orders are now closed.",
+      },
+      403
+    );
+  }
   const priceMap = new Map();
   for (const p of cfg.products || []) {
     priceMap.set(String(p.sku || "").toUpperCase(), Number(p.original_price || 0));
   }
 
   let subtotal = 0;
+  let cartWineGrams = 0;
   for (const it of items) {
     const sku = String(it.sku || "").toUpperCase();
     if (sku.startsWith("PLUM")) {
@@ -116,7 +126,24 @@ async function handleCreateOrder(request, env) {
     if (!unit || qty < 1 || qty > 50) {
       return json({ error: `Invalid item or quantity: ${sku}` }, 400);
     }
+    if (sku === "WINE-250") cartWineGrams += qty * 250;
+    else if (sku === "WINE-500") cartWineGrams += qty * 500;
+    else if (sku === "WINE-1KG") cartWineGrams += qty * 1000;
     subtotal = round2(subtotal + unit * qty);
+  }
+
+  const remainingGrams = Math.round(Number(cfg.wine_remaining_kg ?? 11) * 1000);
+  if (cartWineGrams > remainingGrams) {
+    const remKg = (remainingGrams / 1000).toFixed(2).replace(/\.00$/, "");
+    return json(
+      {
+        error:
+          remainingGrams < 250
+            ? "Our Christmas Sale batch has reached full capacity! Pre-orders are now closed."
+            : `Only ${remKg} kg of our Special Wine Cake batch is remaining. Please reduce your quantity.`,
+      },
+      400
+    );
   }
 
   const discPct = Number(cfg.discount_percent ?? 5);
