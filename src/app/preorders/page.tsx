@@ -548,14 +548,12 @@ export default function PreordersPage() {
       prodByName.set(p.name.trim().toLowerCase(), p);
     }
 
-    // Exclude Bulk / Special Orders from regular Pre-Order Stats (they have their own separate Bulk Orders tab)
+    // Include ALL verified/active/completed pre-orders AND bulk orders in Pre-Order Stats
     const included = orders.filter(
       (o) =>
-        !o.is_bulk_order &&
-        !o.delivery_address &&
-        (o.status === "booked" ||
-          o.status === "ready" ||
-          o.status === "picked_up")
+        o.status === "booked" ||
+        o.status === "ready" ||
+        o.status === "picked_up"
     );
 
     let totalOrders = included.length;
