@@ -186,7 +186,7 @@ function isoDateOffset(days: number): string {
 }
 
 export default function PreordersPage() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, canViewStats } = useAuth();
   const { isLaptop } = useIsLaptop();
 
   const [orders, setOrders] = useState<PreorderRecord[]>([]);
@@ -1128,7 +1128,7 @@ export default function PreordersPage() {
                     </div>
                   </div>
 
-                  {isAdmin && (
+                  {canViewStats && (
                     <>
                       <div className="bg-white rounded-2xl border border-border-warm p-4 shadow-xs">
                         <div className="text-[11px] font-bold uppercase tracking-wider text-espresso/60">
@@ -1198,7 +1198,7 @@ export default function PreordersPage() {
                               </div>
                               <div className="text-[11px] font-bold text-pine">
                                 Rev {formatINR(fam.revenue)}
-                                {isAdmin
+                                {canViewStats
                                   ? ` · Cost ${formatINR(fam.cost)} · Profit ${formatINR(fam.profit)}`
                                   : ""}
                               </div>
@@ -1229,7 +1229,7 @@ export default function PreordersPage() {
                                   <div className="font-extrabold text-mahogany">
                                     {formatINR(v.revenue)}
                                   </div>
-                                  {isAdmin && (
+                                  {canViewStats && (
                                     <div className="text-[11px] text-pine font-bold">
                                       Cost {formatINR(v.cost)} · Profit{" "}
                                       {formatINR(v.profit)}

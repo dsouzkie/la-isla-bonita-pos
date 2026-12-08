@@ -48,6 +48,7 @@ interface NavItem {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   adminOnly?: boolean;
+  statsAccess?: boolean;
   laptopOnly?: boolean;
 }
 
@@ -61,7 +62,7 @@ const DESKTOP_NAV: NavItem[] = [
   { href: "/labels", label: "Labels", icon: QrCode, laptopOnly: true },
   { href: "/display", label: "Customer Screen", icon: Monitor, laptopOnly: true },
   { href: "/inventory", label: "Stock", icon: Boxes },
-  { href: "/dashboard", label: "Stats", icon: BarChart3, adminOnly: true },
+  { href: "/dashboard", label: "Stats", icon: BarChart3, statsAccess: true },
   {
     href: "/staff-transactions",
     label: "Team Transactions",
@@ -78,7 +79,7 @@ const DESKTOP_NAV: NavItem[] = [
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { user, loading, isDemoMode, isAdmin, signOut } = useAuth();
+  const { user, loading, isDemoMode, isAdmin, canViewStats, signOut } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -248,14 +249,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const visibleDesktopNav = DESKTOP_NAV.filter(
-    (item) => !item.adminOnly || isAdmin
+    (item) =>
+      (!item.adminOnly || isAdmin) && (!item.statsAccess || canViewStats)
   );
 
   // Phase 8 & B-30: 4 primary tabs + More sheet (NO Labels on phones)
   const primaryMobileTabs: NavItem[] = [
     { href: "/pos", label: "POS", icon: ScanBarcode },
     { href: "/inventory", label: "Stock", icon: Boxes },
-    isAdmin
+    canViewStats
       ? { href: "/dashboard", label: "Stats", icon: BarChart3 }
       : { href: "/quick-pay", label: "Quick Pay", icon: Zap },
     { href: "/invoices", label: "Invoices", icon: Receipt },
@@ -264,7 +266,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const moreSheetItems: NavItem[] = [
     { href: "/preorders", label: "Pre-Orders", icon: CalendarCheck },
     { href: "/deals", label: "Day Deals", icon: Flame },
-    ...(isAdmin ? [{ href: "/quick-pay", label: "Quick Pay", icon: Zap }] : []),
+    ...(canViewStats ? [{ href: "/quick-pay", label: "Quick Pay", icon: Zap }] : []),
     { href: "/products", label: "Products", icon: Package },
     ...(isAdmin
       ? [

@@ -15,6 +15,7 @@ interface AuthContextValue {
   loading: boolean;
   isDemoMode: boolean;
   isAdmin: boolean;
+  canViewStats: boolean;
   accessibleBrands: BrandId[];
   hasBrand: (brand: BrandId) => boolean;
   isDualBrandOwner: boolean;
@@ -226,13 +227,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isDualBrandOwner =
     hasBrand("la_isla_bonita") && hasBrand("marcelinos");
 
+  const isAdmin = user?.role === "admin";
+  const canViewStats = isAdmin || Boolean(user?.can_view_stats);
+
   return (
     <AuthContext.Provider
       value={{
         user,
         loading,
         isDemoMode,
-        isAdmin: user?.role === "admin",
+        isAdmin,
+        canViewStats,
         accessibleBrands,
         hasBrand,
         isDualBrandOwner,

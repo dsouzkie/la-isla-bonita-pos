@@ -34,6 +34,7 @@ export interface UserProfile {
   email: string;
   full_name: string;
   role: UserRole;
+  can_view_stats?: boolean;
   is_active: boolean;
   created_at?: string;
 }

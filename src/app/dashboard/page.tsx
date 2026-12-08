@@ -107,7 +107,7 @@ function computeDateWindow(
 }
 
 export default function DashboardPage() {
-  const { isAdmin, hasBrand, isDualBrandOwner } = useAuth();
+  const { isAdmin, canViewStats, hasBrand, isDualBrandOwner } = useAuth();
 
   const [activeTab, setActiveTab] = useState<BrandPortalTab>("la_isla_bonita");
   const [scope, setScope] = useState<ScopeMode>("range");
@@ -153,7 +153,7 @@ export default function DashboardPage() {
 
   // Load events list for Event scope & Comparison
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!canViewStats) return;
     listEvents()
       .then((list) => {
         setEvents(list);
@@ -167,7 +167,7 @@ export default function DashboardPage() {
         }
       })
       .catch(() => {});
-  }, [isAdmin, selectedEventId, compareAId, compareBId]);
+  }, [canViewStats, selectedEventId, compareAId, compareBId]);
 
   const selectedEvent = useMemo(
     () => events.find((e) => e.id === selectedEventId) ?? null,
@@ -236,13 +236,13 @@ export default function DashboardPage() {
   }, [compareOpen, compareAId, compareBId, activeTab]);
 
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!canViewStats) return;
     loadData();
-  }, [isAdmin, loadData]);
+  }, [canViewStats, loadData]);
 
   // Realtime auto-refresh when new ledger entries arrive + 60s polling
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!canViewStats) return;
     const timer = setInterval(loadData, 60_000);
 
     if (!isSupabaseConfigured()) return () => clearInterval(timer);
@@ -262,7 +262,7 @@ export default function DashboardPage() {
       clearInterval(timer);
       supabase.removeChannel(ch);
     };
-  }, [isAdmin, loadData]);
+  }, [canViewStats, loadData]);
 
   // Brand-scoped low-stock items
   const brandProducts = useMemo(() => {
@@ -364,17 +364,17 @@ export default function DashboardPage() {
     }
   };
 
-  if (!isAdmin) {
+  if (!canViewStats) {
     return (
       <AppShell>
         <div className="max-w-md mx-auto px-4 py-16 text-center space-y-3">
           <ShieldAlert className="w-12 h-12 text-cranberry mx-auto" />
           <h1 className="font-serif text-2xl font-bold text-mahogany">
-            Admin Access Only
+            Restricted Access
           </h1>
           <p className="text-sm text-espresso/75">
             Sales analytics, profit margins, and settlement reports are
-            restricted to Admin accounts.
+            restricted to authorized accounts.
           </p>
         </div>
       </AppShell>
@@ -472,15 +472,17 @@ export default function DashboardPage() {
               <Download className="w-4 h-4 text-pine" />
               <span>CSV</span>
             </button>
-            <button
-              type="button"
-              disabled={sendingEod}
-              onClick={handleSendEodEmail}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-cranberry text-white font-bold text-xs cursor-pointer disabled:opacity-50"
-            >
-              <Mail className="w-4 h-4" />
-              <span>{sendingEod ? "Sending…" : "Email EOD"}</span>
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                disabled={sendingEod}
+                onClick={handleSendEodEmail}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-cranberry text-white font-bold text-xs cursor-pointer disabled:opacity-50"
+              >
+                <Mail className="w-4 h-4" />
+                <span>{sendingEod ? "Sending…" : "Email EOD"}</span>
+              </button>
+            )}
           </div>
         </div>
 
