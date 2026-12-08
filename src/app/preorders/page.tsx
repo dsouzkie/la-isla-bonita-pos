@@ -419,18 +419,29 @@ export default function PreordersPage() {
   };
 
   const handleReceiveSpecialFullPayment = async (po: PreorderRecord) => {
+    const isPayAndDeliver = po.order_no === "BLK-0033";
     const ok = window.confirm(
-      `Mark FULL PAYMENT received for ${po.order_no} (${po.customer_name}) — ${formatINR(po.total)}?\n\nThis will generate the Final Invoice under Jingle Rock Pre Orders, add ${formatINR(po.total)} to Marcelino's revenue & profit, and move the order to the Delivery tab (stock deducts when marked Delivered).`
+      isPayAndDeliver
+        ? `Confirm FULL PAYMENT received & DELIVERED for ${po.order_no} (${po.customer_name}) — ${formatINR(po.total)}?\n\nThis will generate the Final Invoice under Jingle Rock Pre Orders, add ${formatINR(po.total)} to Marcelino's revenue & profit, deduct Reserved Pickup Stock immediately, and move the order to Completed.`
+        : `Mark FULL PAYMENT received for ${po.order_no} (${po.customer_name}) — ${formatINR(po.total)}?\n\nThis will generate the Final Invoice under Jingle Rock Pre Orders, add ${formatINR(po.total)} to Marcelino's revenue & profit, and move the order to the Delivery tab (stock deducts when marked Delivered).`
     );
     if (!ok) return;
     setCompletingSpecialId(po.id);
     setToast(null);
     try {
       const inv = await adminMarkBulkPaid(po.id);
-      setToast({
-        type: "ok",
-        text: `${po.order_no} marked Paid! Final Invoice ${inv.invoice_number} created & moved to Delivery tab.`,
-      });
+      if (isPayAndDeliver) {
+        await adminMarkBulkDelivered(po.id);
+        setToast({
+          type: "ok",
+          text: `${po.order_no} marked Paid & Delivered! Final Invoice ${inv.invoice_number} created, added to Marcelino's stats & reserved stock deducted.`,
+        });
+      } else {
+        setToast({
+          type: "ok",
+          text: `${po.order_no} marked Paid! Final Invoice ${inv.invoice_number} created & moved to Delivery tab.`,
+        });
+      }
       await loadAll();
     } catch (err) {
       setToast({
@@ -1510,8 +1521,10 @@ export default function PreordersPage() {
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               <span>
                                 {completingSpecialId === po.id
-                                  ? "Generating Invoice…"
-                                  : "Received Full Payment"}
+                                  ? "Completing…"
+                                  : po.order_no === "BLK-0033"
+                                    ? "Received Payment & Delivered"
+                                    : "Received Full Payment"}
                               </span>
                             </button>
                           )}
