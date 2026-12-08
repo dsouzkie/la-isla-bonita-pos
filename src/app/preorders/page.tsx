@@ -570,7 +570,6 @@ export default function PreordersPage() {
     let totalAdvance = 0;
     let totalBalance = 0;
     let totalCost = 0;
-    let estRazorpayFee = 0;
 
     type SkuRow = {
       key: string;
@@ -605,23 +604,6 @@ export default function PreordersPage() {
       totalRevenue += orderTotal;
       totalAdvance += orderAdv;
       totalBalance += orderBal;
-
-      // Exact Razorpay fee logic:
-      // - Special / Bulk non-Razorpay orders -> ₹0 fee
-      // - New 5% Special Stock Release orders (discount_percent <= 5): RZP 2.36% is already built into the price -> ₹0 extra deduction
-      // - First 11 pre-orders (JR-0001..JR-0011): 20% advance was personal UPI (₹0 fee); 2.36% only on 80% balance
-      // - Old 10%-off Razorpay orders (JR-0012+): 2.36% on full 100% order total
-      const seqMatch = o.order_no.match(/JR-0*(\d+)/i);
-      const orderSeq = seqMatch ? parseInt(seqMatch[1], 10) : 9999;
-      if (o.is_bulk_order || o.delivery_address) {
-        estRazorpayFee += 0;
-      } else if (Number(o.discount_percent ?? 10) <= 5) {
-        estRazorpayFee += 0;
-      } else if (orderSeq <= 11) {
-        estRazorpayFee += orderBal * 0.0236;
-      } else {
-        estRazorpayFee += orderTotal * 0.0236;
-      }
 
       for (const it of o.items) {
         const qty = Number(it.quantity || 0);
@@ -716,10 +698,9 @@ export default function PreordersPage() {
       }))
       .sort((a, b) => b.totalQty - a.totalQty);
 
-    const grossProfit = totalRevenue - totalCost;
-    const netProfitAfterFee = grossProfit - estRazorpayFee;
+    const netProfit = totalRevenue - totalCost;
     const netMarginPct =
-      totalRevenue > 0 ? (netProfitAfterFee / totalRevenue) * 100 : 0;
+      totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
 
     return {
       included,
@@ -736,9 +717,7 @@ export default function PreordersPage() {
       totalAdvance,
       totalBalance,
       totalCost,
-      grossProfit,
-      estRazorpayFee,
-      netProfitAfterFee,
+      netProfit,
       netMarginPct,
       families,
       allVariants: Array.from(skuMap.values()).sort(
@@ -1156,14 +1135,13 @@ export default function PreordersPage() {
 
                       <div className="bg-pine/10 rounded-2xl border border-pine/30 p-4 shadow-xs">
                         <div className="text-[11px] font-bold uppercase tracking-wider text-pine">
-                          Net Profit &amp; Margin (After Razorpay Fee)
+                          Net Profit &amp; Margin
                         </div>
                         <div className="font-mono text-2xl sm:text-3xl font-black text-pine mt-1">
-                          {formatINR(reviewStats.netProfitAfterFee)}
+                          {formatINR(reviewStats.netProfit)}
                         </div>
                         <div className="text-[11px] font-bold text-pine/90 mt-1">
-                          {reviewStats.netMarginPct.toFixed(1)}% net margin · RZP fee −
-                          {formatINR(reviewStats.estRazorpayFee)} (2.36%)
+                          {reviewStats.netMarginPct.toFixed(1)}% net margin · 0% platform fee
                         </div>
                       </div>
                     </>
