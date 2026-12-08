@@ -282,38 +282,139 @@ async function handleVerifyPayment(request, env, ctx) {
     );
   }
 
-  // Fire official Verified & Confirmed email immediately via Google Apps Script
+  // Fire official Verified & Confirmed email immediately via Google Apps Script (custom HTML built here so figures & % are always 100% exact!)
   if (sbData && sbData.customer_email) {
     const rawItems = Array.isArray(sbData.items) ? sbData.items : [];
-    const emailItems = rawItems.map((it) => {
-      const rawName = String(it.product_name || it.name || "Festive Cake");
-      const cleanName = rawName.replace(/\s*\((250g|500g|1kg)\)\s*$/i, "").trim();
-      const rawSize = String(it.size_label || "");
-      const sizeMatch =
-        rawSize.match(/\b(250g|500g|1kg)\b/i) ||
-        rawName.match(/\b(250g|500g|1kg)\b/i);
-      return {
-        name: cleanName,
-        size_label: sizeMatch ? sizeMatch[1] : rawSize,
-        qty: Number(it.qty || 1),
-        line_total: Number(it.line_total || 0),
-      };
-    });
+    const discPct = Number(sbData.discount_percent ?? 5);
+    const subtotalVal = Number(sbData.subtotal ?? 0);
+    const discAmtVal = Number(sbData.discount_amount ?? 0);
+    const totalVal = Number(sbData.total ?? 0);
+    const advVal = Number(sbData.advance_amount ?? 0);
+    const balVal = Number(sbData.balance_amount ?? 0);
+    const mapsFullUrl =
+      "https://www.google.com/maps/place/St.+John's+Medical+College+Hospital/@12.9295368,77.6186969,17z";
+    const waFullUrl = "https://api.whatsapp.com/send?phone=917829000325";
+
+    const esc = (s) =>
+      String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    const fmt = (n) =>
+      Number(n || 0).toLocaleString("en-IN", {
+        minimumFractionDigits: Number.isInteger(Number(n || 0)) ? 0 : 2,
+        maximumFractionDigits: 2,
+      });
+
+    const rowsHtml = rawItems
+      .map((it) => {
+        const rawName = String(it.product_name || it.name || "Festive Cake");
+        const cleanName = rawName.replace(/\s*\((250g|500g|1kg)\)\s*$/i, "").trim();
+        const rawSize = String(it.size_label || "");
+        const sizeMatch =
+          rawSize.match(/\b(250g|500g|1kg)\b/i) ||
+          rawName.match(/\b(250g|500g|1kg)\b/i);
+        const sizeLbl = sizeMatch ? sizeMatch[1] : rawSize;
+        const qty = Number(it.qty || 1);
+        const lineTotal = Number(it.line_total || 0);
+        return (
+          '<tr><td style="padding:8px 0;border-bottom:1px solid #EFE4D6;">' +
+          esc(cleanName) +
+          (sizeLbl ? " (" + esc(sizeLbl) + ")" : "") +
+          " &times; " +
+          qty +
+          '</td><td style="padding:8px 0;border-bottom:1px solid #EFE4D6;text-align:right;font-weight:700;">&#8377;' +
+          fmt(lineTotal) +
+          "</td></tr>"
+        );
+      })
+      .join("");
+
+    const emailHtml =
+      '<div style="font-family:Georgia,serif;max-width:540px;margin:0 auto;background:#FFFDF9;border:1px solid #E5D4C0;border-radius:16px;overflow:hidden;">' +
+      '<div style="background:#1B4332;color:#FFFDF9;padding:24px;text-align:center;">' +
+      '<div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#D4AF37;font-weight:700;">La Isla Bonita &times; Marcelino\'s</div>' +
+      '<div style="display:inline-block;margin-top:8px;padding:4px 10px;border-radius:999px;background:rgba(212,175,55,0.2);border:1px solid rgba(212,175,55,0.6);font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#F8E192;font-weight:800;">Special Stock Release &middot; ' +
+      discPct +
+      "% OFF Christmas Sale (Limited Time Pre-Order &middot; Pickup Only)</div>" +
+      '<h1 style="margin:8px 0 0;font-size:23px;">Payment Verified &amp; Order Confirmed!</h1>' +
+      '<div style="font-size:12px;color:#F3E5D0;margin-top:4px;">La Isla Bonita Stall &middot; Jingle Rock 2026 &middot; 18 December 2026</div>' +
+      "</div>" +
+      '<div style="padding:24px;font-family:Arial,sans-serif;color:#2B1914;">' +
+      '<p style="margin:0 0 12px;font-size:14px;">Hi <strong>' +
+      esc(sbData.customer_name || "Friend") +
+      "</strong>,</p>" +
+      '<p style="margin:0 0 16px;font-size:14px;line-height:1.5;">Great news! Your cake pre-order with <strong>La Isla Bonita &times; Marcelino\'s</strong> is now <strong>officially confirmed</strong> for pickup on <strong>18 December 2026</strong>.</p>' +
+      '<div style="background:#E8F5E9;border:1px solid #A5D6A7;border-radius:12px;padding:12px 14px;font-size:12px;color:#1B5E20;margin-bottom:18px;line-height:1.6;"><strong>Payment Verified!</strong> Your cakes are officially locked in for pickup on 18 December 2026. Simply share your 4-digit Pickup PIN below at our stall.</div>' +
+      '<div style="background:#3B1C1A;color:#FFFDF9;border-radius:14px;padding:18px;text-align:center;margin-bottom:18px;">' +
+      '<div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#D4AF37;font-weight:700;">Your 4-Digit Pickup PIN</div>' +
+      '<div style="font-family:monospace;font-size:40px;font-weight:900;letter-spacing:10px;margin:6px 0;">' +
+      esc(sbData.pickup_pin) +
+      "</div>" +
+      '<div style="font-size:12px;color:#F3E5D0;">Order ID: <strong>' +
+      esc(sbData.order_id || "") +
+      "</strong></div>" +
+      "</div>" +
+      '<div style="background:#FFF8EE;border:1px solid #E5D4C0;border-radius:12px;padding:14px;font-size:13px;line-height:1.7;margin-bottom:18px;">' +
+      '<div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#8B1E24;font-weight:800;margin-bottom:6px;">&#128205; Pickup &amp; Event Details</div>' +
+      "<div><strong>Stall:</strong> La Isla Bonita Stall</div>" +
+      "<div><strong>Event:</strong> Jingle Rock 2026</div>" +
+      "<div><strong>Date:</strong> 18 December 2026</div>" +
+      "<div><strong>Venue:</strong> St. John's Medical College and Hospital</div>" +
+      '<div style="margin-top:10px;"><a href="' +
+      mapsFullUrl +
+      '" style="display:inline-block;background:#3B1C1A;color:#FFFDF9;text-decoration:none;font-weight:700;font-size:12px;padding:9px 14px;border-radius:8px;">&#128506; Open Venue in Google Maps</a></div>' +
+      "</div>" +
+      '<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px;">' +
+      rowsHtml +
+      "</table>" +
+      '<div style="background:#F7EFE4;border-radius:12px;padding:14px;font-size:13px;line-height:1.8;">' +
+      (subtotalVal > totalVal
+        ? '<div style="color:#6D564A;">MRP Subtotal: &#8377;' +
+          fmt(subtotalVal) +
+          " &middot; Christmas Sale (" +
+          discPct +
+          "% OFF): <strong>-&#8377;" +
+          fmt(discAmtVal) +
+          "</strong></div>"
+        : "") +
+      "<div>Order Total (after " +
+      discPct +
+      "% Christmas Sale off): <strong>&#8377;" +
+      fmt(totalVal) +
+      "</strong></div>" +
+      '<div style="color:#1B5E20;">20% Advance Paid: <strong>&#8377;' +
+      fmt(advVal) +
+      "</strong></div>" +
+      '<div style="color:#8B1E24;font-size:15px;font-weight:700;">80% Balance Due at Pickup: &#8377;' +
+      fmt(balVal) +
+      "</div>" +
+      "</div>" +
+      '<div style="text-align:center;margin-top:20px;">' +
+      '<p style="margin:0 0 10px;font-size:13px;color:#5A463B;">Wishing you a joyful Merry Christmas! &#10024;<br/>Questions or more orders? Call or WhatsApp <strong>+91 7829000325</strong></p>' +
+      '<a href="' +
+      waFullUrl +
+      '" style="display:inline-block;background:#25D366;color:#FFFFFF;text-decoration:none;font-weight:800;font-size:13px;padding:11px 20px;border-radius:10px;">&#128172; WhatsApp Us for Orders &amp; Questions</a>' +
+      "</div>" +
+      '<p style="margin:16px 0 0;font-size:11px;text-align:center;color:#8C7365;">La Isla Bonita &middot; Marcelino\'s &mdash; A Dad\'s Love in Every Bite</p>' +
+      "</div></div>";
+
+    const emailSubject =
+      "Order Confirmed - Pickup PIN: " +
+      sbData.pickup_pin +
+      " (" +
+      (sbData.order_id || "") +
+      ") - La Isla Bonita";
 
     const emailPromise = fetch(APPS_SCRIPT_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({
-        action: "sendPreorderVerifiedEmail",
+        secret: "laislabonita",
         to: sbData.customer_email,
-        orderId: sbData.order_id,
-        pickupPin: sbData.pickup_pin,
-        customerName: sbData.customer_name,
-        items: emailItems,
-        discountedTotal: Number(sbData.total ?? 0),
-        advancePaid: Number(sbData.advance_amount ?? 0),
-        balanceDue: Number(sbData.balance_amount ?? 0),
-        mapsUrl: EVENT_MAPS_URL,
+        subject: emailSubject,
+        html: emailHtml,
       }),
     }).catch(() => {});
 
