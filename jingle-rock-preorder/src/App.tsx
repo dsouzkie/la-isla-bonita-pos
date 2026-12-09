@@ -63,7 +63,7 @@ export default function App() {
             <p className="text-sm sm:text-base text-[#FAF3E8]/85 leading-relaxed pt-1">
               Thank you so much for the overwhelming love for{" "}
               <strong>Marcelino&apos;s Festive Cakes</strong> by{" "}
-              <strong>La Isla Bonita</strong>. Our Holiday Rush batch is now
+              <strong>La Isla Bonita</strong>. Our Christmas Rush Hour final batch is now
               completely out of stock and pre-orders are closed!
             </p>
           </div>
