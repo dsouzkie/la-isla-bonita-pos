@@ -55,7 +55,7 @@ export default function App() {
           />
           <div className="space-y-1.5">
             <span className="inline-block px-3 py-1 rounded-full bg-red-500/20 border border-red-400/40 text-red-300 text-[11px] font-extrabold uppercase tracking-widest">
-              Christmas Sale Complete
+              Out of Stock
             </span>
             <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#D4A64A] pt-1">
               We Have Reached Our Capacity!
@@ -63,8 +63,8 @@ export default function App() {
             <p className="text-sm sm:text-base text-[#FAF3E8]/85 leading-relaxed pt-1">
               Thank you so much for the overwhelming love for{" "}
               <strong>Marcelino&apos;s Festive Cakes</strong> by{" "}
-              <strong>La Isla Bonita</strong>. Our Special Christmas Sale batch
-              is now completely sold out and pre-orders are closed!
+              <strong>La Isla Bonita</strong>. Our Holiday Rush batch is now
+              completely out of stock and pre-orders are closed!
             </p>
           </div>
 

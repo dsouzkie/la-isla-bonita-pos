@@ -104,52 +104,65 @@ async function handleCreateOrder(request, env) {
     );
   }
   const priceMap = new Map();
+  const discMap = new Map();
   for (const p of cfg.products || []) {
-    priceMap.set(String(p.sku || "").toUpperCase(), Number(p.original_price || 0));
+    const k = String(p.sku || "").toUpperCase();
+    priceMap.set(k, Number(p.original_price || 0));
+    discMap.set(k, Number(p.discounted_price || 0));
   }
 
   let subtotal = 0;
+  let total = 0;
+  let cartPlumGrams = 0;
   let cartWineGrams = 0;
   for (const it of items) {
     const sku = String(it.sku || "").toUpperCase();
-    if (sku.startsWith("PLUM")) {
-      return json(
-        {
-          error:
-            "Rich Rum Plum Cake is currently sold out! Only our Special Christmas Encore Batch of Royal Velvet Wine Cake is open for pre-order.",
-        },
-        400
-      );
-    }
     const qty = Number(it.qty || 0);
     const unit = priceMap.get(sku);
-    if (!unit || qty < 1 || qty > 50) {
+    const discUnit = discMap.get(sku);
+    if (!unit || !discUnit || qty < 1 || qty > 50) {
       return json({ error: `Invalid item or quantity: ${sku}` }, 400);
     }
-    if (sku === "WINE-250") cartWineGrams += qty * 250;
+    if (sku === "PLUM-250") cartPlumGrams += qty * 250;
+    else if (sku === "PLUM-500") cartPlumGrams += qty * 500;
+    else if (sku === "PLUM-1KG") cartPlumGrams += qty * 1000;
+    else if (sku === "WINE-250") cartWineGrams += qty * 250;
     else if (sku === "WINE-500") cartWineGrams += qty * 500;
     else if (sku === "WINE-1KG") cartWineGrams += qty * 1000;
     subtotal = round2(subtotal + unit * qty);
+    total = round2(total + discUnit * qty);
   }
 
-  const remainingGrams = Math.round(Number(cfg.wine_remaining_kg ?? 11) * 1000);
-  if (cartWineGrams > remainingGrams) {
-    const remKg = (remainingGrams / 1000).toFixed(2).replace(/\.00$/, "");
+  const plumRemGrams = Math.round(Number(cfg.plum_remaining_kg ?? 26.5) * 1000);
+  const wineRemGrams = Math.round(Number(cfg.wine_remaining_kg ?? 9.75) * 1000);
+
+  if (cartPlumGrams > plumRemGrams) {
+    const remKg = (plumRemGrams / 1000).toFixed(2).replace(/\.00$/, "");
     return json(
       {
         error:
-          remainingGrams < 250
-            ? "Our Christmas Sale batch has reached full capacity! Pre-orders are now closed."
-            : `Only ${remKg} kg of our Special Wine Cake batch is remaining. Please reduce your quantity.`,
+          plumRemGrams < 250
+            ? "Rich Rum Plum Cake is now out of stock!"
+            : `Only ${remKg} kg of Rich Rum Plum Cake is remaining. Please reduce your quantity.`,
       },
       400
     );
   }
 
-  const discPct = Number(cfg.discount_percent ?? 5);
+  if (cartWineGrams > wineRemGrams) {
+    const remKg = (wineRemGrams / 1000).toFixed(2).replace(/\.00$/, "");
+    return json(
+      {
+        error:
+          wineRemGrams < 250
+            ? "Royal Velvet Wine Cake is now out of stock!"
+            : `Only ${remKg} kg of Royal Velvet Wine Cake is remaining. Please reduce your quantity.`,
+      },
+      400
+    );
+  }
+
   const advPct = Number(cfg.advance_percent ?? 20);
-  const discount = round2(subtotal * (discPct / 100));
-  const total = round2(subtotal - discount);
   const advanceInr = Math.ceil(total * (advPct / 100));
   const amountPaise = Math.round(advanceInr * 100);
 

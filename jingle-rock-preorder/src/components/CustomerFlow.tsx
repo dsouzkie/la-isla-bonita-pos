@@ -242,7 +242,7 @@ export function CustomerFlow({
   >(null);
   const cakeRefs = useRef<Record<string, HTMLElement | null>>({});
 
-  // Dynamic price override from Google Sheet config if loaded
+  // Dynamic MRP & exact discounted price overrides from live Supabase config
   const priceBySku = useMemo(() => {
     const map: Record<string, number> = {};
     ALL_VARIANTS.forEach((v) => {
@@ -254,11 +254,34 @@ export function CustomerFlow({
     return map;
   }, [config.products]);
 
+  const discountedPriceBySku = useMemo(() => {
+    const fallbackDisc: Record<string, number> = {
+      "PLUM-250": 370,
+      "PLUM-500": 720,
+      "PLUM-1KG": 1420,
+      "WINE-250": 270,
+      "WINE-500": 500,
+      "WINE-1KG": 900,
+    };
+    const map: Record<string, number> = {};
+    ALL_VARIANTS.forEach((v) => {
+      map[v.sku] =
+        fallbackDisc[v.sku] ??
+        round2(v.originalPrice * (1 - config.discount_percent / 100));
+    });
+    config.products.forEach((p) => {
+      if (p.discounted_price > 0) map[p.sku] = p.discounted_price;
+    });
+    return map;
+  }, [config.products, config.discount_percent]);
+
   const cartLines = useMemo(() => {
     return ALL_VARIANTS.filter((v) => (cart[v.sku] || 0) > 0).map((v) => {
       const qty = cart[v.sku] || 0;
       const origUnit = priceBySku[v.sku] ?? v.originalPrice;
-      const discUnit = round2(origUnit * (1 - config.discount_percent / 100));
+      const discUnit =
+        discountedPriceBySku[v.sku] ??
+        round2(origUnit * (1 - config.discount_percent / 100));
       return {
         ...v,
         qty,
@@ -268,19 +291,19 @@ export function CustomerFlow({
         discLine: round2(discUnit * qty),
       };
     });
-  }, [cart, priceBySku, config.discount_percent]);
+  }, [cart, priceBySku, discountedPriceBySku, config.discount_percent]);
 
   const totalItems = cartLines.reduce((s, l) => s + l.qty, 0);
   const rawSubtotal = cartLines.reduce((s, l) => s + l.origLine, 0);
-  const pricing = useMemo(
-    () =>
-      calculatePricing(
-        rawSubtotal,
-        config.discount_percent,
-        config.advance_percent
-      ),
-    [rawSubtotal, config.discount_percent, config.advance_percent]
-  );
+  const rawDiscountedTotal = cartLines.reduce((s, l) => s + l.discLine, 0);
+  const pricing = useMemo(() => {
+    const sub = round2(rawSubtotal);
+    const total = round2(rawDiscountedTotal);
+    const discount = Math.max(0, round2(sub - total));
+    const advance = Math.ceil(total * (config.advance_percent / 100));
+    const balance = round2(total - advance);
+    return { subtotal: sub, discount, total, advance, balance };
+  }, [rawSubtotal, rawDiscountedTotal, config.advance_percent]);
 
   const upiDeepLink = useMemo(
     () =>
@@ -636,16 +659,16 @@ export function CustomerFlow({
             <div className="relative z-10 flex flex-col items-center gap-1.5">
               <div className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gold/25 border border-gold/60 text-gold text-[11px] font-extrabold">
                 <span>
-                  🎄 Christmas Encore Batch · {config.discount_percent}% OFF · Going Fast!
+                  🎄 Holiday Rush Collection · Limited Stock · {config.discount_percent}% OFF
                 </span>
               </div>
               <p className="text-[11px] font-semibold text-gold/95 max-w-md leading-relaxed">
-                Our previous batch sold out! We&apos;ve released a special limited-time stock of our Royal Velvet Wine Cake · Pre-orders &amp; stall pickups only
+                Final limited-stock festive batch for Rich Rum Plum Cake &amp; Royal Velvet Wine Cake · Pre-orders &amp; stall pickups only
               </p>
             </div>
 
             <h1 className="relative z-10 font-serif text-xl sm:text-2xl font-bold leading-snug">
-              Marcelino&apos;s Royal Velvet Wine Cake by La Isla Bonita
+              Marcelino&apos;s Festive Cakes by La Isla Bonita
             </h1>
 
             <p className="relative z-10 text-[11px] sm:text-xs text-cream/90 flex items-center justify-center gap-1 flex-wrap">
@@ -657,26 +680,42 @@ export function CustomerFlow({
             </p>
           </section>
 
-          {/* Special Wine Cake Encore Release Spotlight */}
+          {/* Holiday Rush Limited Stock Spotlight */}
           <section className="bg-white dark:bg-[#221716] rounded-2xl border border-border-warm dark:border-white/10 p-3.5 shadow-xs text-center space-y-1">
             <div className="inline-flex items-center justify-center gap-1.5 flex-wrap">
               <p className="text-xs font-extrabold uppercase tracking-wider text-wine dark:text-gold">
-                🍷 Special Limited-Time Wine Cake Batch
+                🎄 Holiday Rush · Limited Stock Release
               </p>
               <span className="px-2 py-0.5 rounded-full bg-gold/25 border border-gold/60 text-mahogany dark:text-gold text-[10px] font-extrabold">
-                {config.discount_percent}% OFF Christmas Sale
+                {config.discount_percent}% OFF Pre-Order Price
               </span>
             </div>
             <p className="text-[11px] text-espresso/75 dark:text-cream/75">
-              Previous batch sold out · Limited Wine Cake stock released &amp; selling fast — reserve yours below!
+              Limited fresh-baked quantities available — once a batch reaches capacity, it automatically closes!
             </p>
           </section>
 
-          {/* Catalog Cards (Special Wine Cake Encore Batch Only) */}
+          {/* Catalog Cards (Both Cakes with Independent Auto-Caps) */}
           <section className="space-y-4">
-            {CAKES_CATALOG.filter((c: CakeProduct) => c.id === "wine").map((cake: CakeProduct) => {
+            {CAKES_CATALOG.map((cake: CakeProduct) => {
               const curIdx = photoIdx[cake.id] ?? 0;
               const isExpanded = Boolean(expandedDesc[cake.id]);
+              const isPlum = cake.id === "plum";
+              const batchRemGrams = Math.round(
+                Number(
+                  isPlum
+                    ? (config.plum_remaining_kg ?? 26.5)
+                    : (config.wine_remaining_kg ?? 9.75)
+                ) * 1000
+              );
+              const isCakeSoldOut = batchRemGrams < 250;
+              const currentCartGrams = isPlum
+                ? (cart["PLUM-250"] || 0) * 250 +
+                  (cart["PLUM-500"] || 0) * 500 +
+                  (cart["PLUM-1KG"] || 0) * 1000
+                : (cart["WINE-250"] || 0) * 250 +
+                  (cart["WINE-500"] || 0) * 500 +
+                  (cart["WINE-1KG"] || 0) * 1000;
               return (
                 <article
                   key={cake.id}
@@ -690,10 +729,16 @@ export function CustomerFlow({
                     <img
                       src={cake.images[curIdx]}
                       alt={cake.name}
-                      className="w-full h-full object-cover"
+                      className={`w-full h-full object-cover ${isCakeSoldOut ? "opacity-55 grayscale" : ""}`}
                     />
-                    <div className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-gold text-espresso text-[11px] font-extrabold shadow-sm">
-                      {config.discount_percent}% OFF
+                    <div
+                      className={`absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shadow-sm ${
+                        isCakeSoldOut
+                          ? "bg-red-600 text-white"
+                          : "bg-gold text-espresso"
+                      }`}
+                    >
+                      {isCakeSoldOut ? "OUT OF STOCK" : `${config.discount_percent}% OFF`}
                     </div>
                     <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-espresso/75 text-cream text-[10px] font-semibold">
                       {curIdx + 1} / {cake.images.length}
@@ -781,43 +826,41 @@ export function CustomerFlow({
                     </div>
 
                     {/* Available Size Rows (auto-filters sizes larger than remaining batch capacity) */}
-                    <div className="divide-y divide-border-warm dark:divide-white/10 border-t border-border-warm dark:border-white/10">
-                      {cake.variants
-                        .filter((v) => {
-                          const skuGrams =
-                            v.sku === "WINE-1KG"
+                    {isCakeSoldOut ? (
+                      <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-400/30 text-center space-y-1">
+                        <div className="text-xs font-extrabold uppercase tracking-wider text-red-500 dark:text-red-300">
+                          Out of Stock
+                        </div>
+                        <p className="text-[11px] text-espresso/75 dark:text-cream/75">
+                          This batch has reached full capacity. Thank you for the overwhelming love!
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-border-warm dark:divide-white/10 border-t border-border-warm dark:border-white/10">
+                        {cake.variants
+                          .filter((v) => {
+                            const skuGrams = v.sku.endsWith("1KG")
                               ? 1000
-                              : v.sku === "WINE-500"
+                              : v.sku.endsWith("500")
                                 ? 500
                                 : 250;
-                          const batchRemGrams = Math.round(
-                            Number(config.wine_remaining_kg ?? 11) * 1000
-                          );
-                          return skuGrams <= batchRemGrams;
-                        })
-                        .map((v) => {
-                          const skuGrams =
-                            v.sku === "WINE-1KG"
+                            return skuGrams <= batchRemGrams;
+                          })
+                          .map((v) => {
+                            const skuGrams = v.sku.endsWith("1KG")
                               ? 1000
-                              : v.sku === "WINE-500"
+                              : v.sku.endsWith("500")
                                 ? 500
                                 : 250;
-                          const batchRemGrams = Math.round(
-                            Number(config.wine_remaining_kg ?? 11) * 1000
-                          );
-                          const currentCartGrams =
-                            (cart["WINE-250"] || 0) * 250 +
-                            (cart["WINE-500"] || 0) * 500 +
-                            (cart["WINE-1KG"] || 0) * 1000;
-                          const canAddMore =
-                            currentCartGrams + skuGrams <= batchRemGrams;
+                            const canAddMore =
+                              currentCartGrams + skuGrams <= batchRemGrams;
 
-                          const orig = priceBySku[v.sku] ?? v.originalPrice;
-                          const disc = round2(
-                            orig * (1 - config.discount_percent / 100)
-                          );
-                          const save = round2(orig - disc);
-                          const qty = cart[v.sku] || 0;
+                            const orig = priceBySku[v.sku] ?? v.originalPrice;
+                            const disc =
+                              discountedPriceBySku[v.sku] ??
+                              round2(orig * (1 - config.discount_percent / 100));
+                            const save = Math.max(0, round2(orig - disc));
+                            const qty = cart[v.sku] || 0;
 
                           return (
                             <div
@@ -877,7 +920,8 @@ export function CustomerFlow({
                             </div>
                           );
                         })}
-                    </div>
+                      </div>
+                    )}
                   </div>
                 </article>
               );

@@ -19,6 +19,9 @@ export interface PublicConfig {
   event_date: string;
   event_location: string;
   preorders_open: boolean;
+  plum_booked_kg?: number;
+  plum_remaining_kg?: number;
+  plum_cap_kg?: number;
   wine_booked_kg?: number;
   wine_remaining_kg?: number;
   wine_cap_kg?: number;
