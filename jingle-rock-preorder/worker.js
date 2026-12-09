@@ -197,6 +197,11 @@ async function handleCreateOrder(request, env) {
   const receipt = preorderNo.slice(0, 40);
   const auth = btoa(`${keyId}:${keySecret}`);
 
+  const itemsCsv = items
+    .map((it) => `${String(it.sku || "").toUpperCase()}:${Number(it.qty || 1)}`)
+    .join(",")
+    .slice(0, 240);
+
   const rzpRes = await fetch("https://api.razorpay.com/v1/orders", {
     method: "POST",
     headers: {
@@ -213,6 +218,9 @@ async function handleCreateOrder(request, env) {
         source: "jingle-rock-2026",
         customer_name: String(body.customer_name || "").slice(0, 80),
         customer_phone: String(body.customer_phone || "").slice(0, 20),
+        customer_email: String(body.customer_email || "").slice(0, 120),
+        items_csv: itemsCsv,
+        customer_notes: String(body.notes || "").slice(0, 200),
       },
     }),
   });
@@ -235,36 +243,36 @@ async function handleCreateOrder(request, env) {
   });
 }
 
-async function handleVerifyPayment(request, env, ctx) {
-  const keySecret = String(env.RAZORPAY_KEY_SECRET || "").trim();
-  if (!keySecret) {
-    return json({ error: "Razorpay secret not configured." }, 503);
-  }
+function parseItemsCsv(csv) {
+  return String(csv || "")
+    .split(",")
+    .map((part) => {
+      const [sku, qtyStr] = part.trim().split(":");
+      const qty = Number(qtyStr || 0);
+      return sku && qty > 0 ? { sku: sku.trim().toUpperCase(), qty } : null;
+    })
+    .filter(Boolean);
+}
 
-  let body;
+async function saveAndEmailVerifiedOrder(payload, ctx) {
+  // Check if this payment was already saved (avoid sending duplicate confirmation emails)
+  let alreadyExisted = false;
   try {
-    body = await request.json();
+    const chk = await fetch(
+      `${SUPABASE_URL}/rest/v1/preorders?razorpay_payment_id=eq.${encodeURIComponent(
+        payload.razorpay_payment_id
+      )}&select=id&limit=1`,
+      { headers: { apikey: SUPABASE_ANON_KEY } }
+    );
+    if (chk.ok) {
+      const rows = await chk.json();
+      if (Array.isArray(rows) && rows.length > 0) alreadyExisted = true;
+    }
   } catch {
-    return json({ error: "Invalid JSON payload." }, 400);
+    // non-fatal
   }
 
-  const rzpOrderId = String(body.razorpay_order_id || "").trim();
-  const rzpPaymentId = String(body.razorpay_payment_id || "").trim();
-  const rzpSignature = String(body.razorpay_signature || "").trim();
-
-  if (!rzpOrderId || !rzpPaymentId || !rzpSignature) {
-    return json({ error: "Missing Razorpay payment signature fields." }, 400);
-  }
-
-  const expectedSig = await hmacSha256Hex(
-    keySecret,
-    `${rzpOrderId}|${rzpPaymentId}`
-  );
-  if (!timingSafeEqual(expectedSig, rzpSignature)) {
-    return json({ error: "Payment signature verification failed." }, 400);
-  }
-
-  // Save directly as APPROVED / ready in Supabase
+  // Save directly as APPROVED / ready in Supabase (idempotent on razorpay_payment_id)
   const sbRes = await fetch(
     `${SUPABASE_URL}/rest/v1/rpc/submit_razorpay_verified_preorder`,
     {
@@ -274,29 +282,30 @@ async function handleVerifyPayment(request, env, ctx) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        p_items: body.items || [],
-        p_customer_name: body.customer_name || "",
-        p_customer_phone: body.customer_phone || "",
-        p_customer_email: body.customer_email || "",
-        p_razorpay_order_id: rzpOrderId,
-        p_razorpay_payment_id: rzpPaymentId,
-        p_notes: body.notes || null,
-        p_preferred_order_no: body.preorder_no || null,
-        p_preferred_pickup_code: body.pickup_pin || null,
+        p_items: payload.items || [],
+        p_customer_name: payload.customer_name || "",
+        p_customer_phone: payload.customer_phone || "",
+        p_customer_email: payload.customer_email || "",
+        p_razorpay_order_id: payload.razorpay_order_id,
+        p_razorpay_payment_id: payload.razorpay_payment_id,
+        p_notes: payload.notes || null,
+        p_preferred_order_no: payload.preorder_no || null,
+        p_preferred_pickup_code: payload.pickup_pin || null,
       }),
     }
   );
 
   const sbData = await sbRes.json();
   if (!sbRes.ok) {
-    return json(
-      { error: sbData?.message || "Payment captured, but failed to save order." },
-      500
-    );
+    return {
+      ok: false,
+      status: 500,
+      error: sbData?.message || "Payment captured, but failed to save order.",
+    };
   }
 
-  // Fire official Verified & Confirmed email immediately via Google Apps Script (custom HTML built here so figures & % are always 100% exact!)
-  if (sbData && sbData.customer_email) {
+  // Fire official Verified & Confirmed email immediately via Google Apps Script (only on first save!)
+  if (!alreadyExisted && sbData && sbData.customer_email) {
     const rawItems = Array.isArray(sbData.items) ? sbData.items : [];
     const discPct = Number(sbData.discount_percent ?? 5);
     const subtotalVal = Number(sbData.subtotal ?? 0);
@@ -436,7 +445,187 @@ async function handleVerifyPayment(request, env, ctx) {
     }
   }
 
-  return json(sbData);
+  return { ok: true, data: sbData };
+}
+
+async function handleVerifyPayment(request, env, ctx) {
+  const keySecret = String(env.RAZORPAY_KEY_SECRET || "").trim();
+  if (!keySecret) {
+    return json({ error: "Razorpay secret not configured." }, 503);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "Invalid JSON payload." }, 400);
+  }
+
+  const rzpOrderId = String(body.razorpay_order_id || "").trim();
+  const rzpPaymentId = String(body.razorpay_payment_id || "").trim();
+  const rzpSignature = String(body.razorpay_signature || "").trim();
+
+  if (!rzpOrderId || !rzpPaymentId || !rzpSignature) {
+    return json({ error: "Missing Razorpay payment signature fields." }, 400);
+  }
+
+  const expectedSig = await hmacSha256Hex(
+    keySecret,
+    `${rzpOrderId}|${rzpPaymentId}`
+  );
+  if (!timingSafeEqual(expectedSig, rzpSignature)) {
+    return json({ error: "Payment signature verification failed." }, 400);
+  }
+
+  const res = await saveAndEmailVerifiedOrder(
+    {
+      items: body.items || [],
+      customer_name: body.customer_name || "",
+      customer_phone: body.customer_phone || "",
+      customer_email: body.customer_email || "",
+      razorpay_order_id: rzpOrderId,
+      razorpay_payment_id: rzpPaymentId,
+      notes: body.notes || null,
+      preorder_no: body.preorder_no || null,
+      pickup_pin: body.pickup_pin || null,
+    },
+    ctx
+  );
+
+  if (!res.ok) return json({ error: res.error }, res.status || 500);
+  return json(res.data);
+}
+
+// Auto-recovery endpoint for mobile UPI app-switches (when GPay returns or reloads tab)
+async function handleCheckOrder(request, env, ctx) {
+  const keyId = String(env.RAZORPAY_KEY_ID || "").trim();
+  const keySecret = String(env.RAZORPAY_KEY_SECRET || "").trim();
+  if (!keyId || !keySecret) {
+    return json({ paid: false }, 200);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ paid: false }, 400);
+  }
+
+  const rzpOrderId = String(body.razorpay_order_id || "").trim();
+  if (!rzpOrderId) return json({ paid: false }, 400);
+
+  const auth = btoa(`${keyId}:${keySecret}`);
+  const payRes = await fetch(
+    `https://api.razorpay.com/v1/orders/${encodeURIComponent(rzpOrderId)}/payments`,
+    { headers: { Authorization: `Basic ${auth}` } }
+  );
+  if (!payRes.ok) return json({ paid: false }, 200);
+
+  const payData = await payRes.json();
+  const captured = (payData.items || []).find((p) =>
+    ["captured", "authorized"].includes(String(p.status || "").toLowerCase())
+  );
+  if (!captured) return json({ paid: false }, 200);
+
+  const itemsFromNotes = parseItemsCsv(captured.notes?.items_csv);
+  const items =
+    Array.isArray(body.items) && body.items.length > 0
+      ? body.items
+      : itemsFromNotes;
+  if (!items || items.length === 0) return json({ paid: false }, 200);
+
+  const res = await saveAndEmailVerifiedOrder(
+    {
+      items,
+      customer_name: body.customer_name || captured.notes?.customer_name || "",
+      customer_phone:
+        body.customer_phone ||
+        captured.notes?.customer_phone ||
+        String(captured.contact || "").replace(/\D/g, "").slice(-10),
+      customer_email:
+        body.customer_email ||
+        captured.notes?.customer_email ||
+        captured.email ||
+        "",
+      razorpay_order_id: rzpOrderId,
+      razorpay_payment_id: captured.id,
+      notes: body.notes || captured.notes?.customer_notes || null,
+      preorder_no: body.preorder_no || captured.notes?.order_id || null,
+      pickup_pin: body.pickup_pin || captured.notes?.pickup_pin || null,
+    },
+    ctx
+  );
+
+  if (!res.ok) return json({ paid: false, error: res.error }, 500);
+  return json({ paid: true, order: res.data });
+}
+
+// Server-to-server Razorpay Webhook (payment.captured / order.paid) — guarantees zero lost orders even if browser is closed
+async function handleRazorpayWebhook(request, env, ctx) {
+  const keyId = String(env.RAZORPAY_KEY_ID || "").trim();
+  const keySecret = String(env.RAZORPAY_KEY_SECRET || "").trim();
+  if (!keyId || !keySecret) return json({ ok: false }, 503);
+
+  let event;
+  try {
+    event = await request.json();
+  } catch {
+    return json({ ok: false }, 400);
+  }
+
+  const payEntity = event?.payload?.payment?.entity;
+  const paymentId = String(payEntity?.id || "").trim();
+  if (!paymentId) return json({ ok: true, ignored: true });
+
+  // Verify live directly with Razorpay API (spoof-proof even without separate webhook secret)
+  const auth = btoa(`${keyId}:${keySecret}`);
+  const liveRes = await fetch(
+    `https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`,
+    { headers: { Authorization: `Basic ${auth}` } }
+  );
+  if (!liveRes.ok) return json({ ok: false }, 400);
+  const livePay = await liveRes.json();
+
+  if (
+    !["captured", "authorized"].includes(String(livePay.status || "").toLowerCase()) ||
+    livePay.notes?.source !== "jingle-rock-2026"
+  ) {
+    return json({ ok: true, ignored: true });
+  }
+
+  let items = parseItemsCsv(livePay.notes?.items_csv);
+  let orderNotes = livePay.notes || {};
+  if (items.length === 0 && livePay.order_id) {
+    const ordRes = await fetch(
+      `https://api.razorpay.com/v1/orders/${encodeURIComponent(livePay.order_id)}`,
+      { headers: { Authorization: `Basic ${auth}` } }
+    );
+    if (ordRes.ok) {
+      const ordData = await ordRes.json();
+      orderNotes = { ...orderNotes, ...(ordData.notes || {}) };
+      items = parseItemsCsv(ordData.notes?.items_csv);
+    }
+  }
+  if (items.length === 0) return json({ ok: true, skipped: "no_items_csv" });
+
+  const res = await saveAndEmailVerifiedOrder(
+    {
+      items,
+      customer_name: orderNotes.customer_name || "",
+      customer_phone:
+        orderNotes.customer_phone ||
+        String(livePay.contact || "").replace(/\D/g, "").slice(-10),
+      customer_email: orderNotes.customer_email || livePay.email || "",
+      razorpay_order_id: livePay.order_id || "",
+      razorpay_payment_id: livePay.id,
+      notes: orderNotes.customer_notes || null,
+      preorder_no: orderNotes.order_id || null,
+      pickup_pin: orderNotes.pickup_pin || null,
+    },
+    ctx
+  );
+
+  return json({ ok: res.ok, order_id: res.data?.order_id || null });
 }
 
 export default {
@@ -447,6 +636,12 @@ export default {
     }
     if (request.method === "POST" && url.pathname === "/api/razorpay/verify-payment") {
       return handleVerifyPayment(request, env, ctx);
+    }
+    if (request.method === "POST" && url.pathname === "/api/razorpay/check-order") {
+      return handleCheckOrder(request, env, ctx);
+    }
+    if (request.method === "POST" && url.pathname === "/api/razorpay/webhook") {
+      return handleRazorpayWebhook(request, env, ctx);
     }
     return env.ASSETS.fetch(request);
   },

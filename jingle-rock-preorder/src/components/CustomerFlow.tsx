@@ -101,6 +101,7 @@ function loadRazorpayScript(): Promise<boolean> {
 
 const LEGACY_CART_KEY = "lib_jr2026_cart_v1";
 const CART_KEY = "lib_jr2026_cart_christmas_rush_v3";
+const PENDING_RZP_KEY = "lib_jr2026_pending_rzp_v1";
 
 function compressImageToDataUrl(file: File): Promise<{ base64: string; mime: string }> {
   return new Promise((resolve, reject) => {
@@ -208,6 +209,71 @@ export function CustomerFlow({
       // ignore
     }
   }, [cart]);
+
+  // Auto-recover paid UPI orders if mobile browser reloaded or switched back from GPay
+  useEffect(() => {
+    let checking = false;
+    const recoverPendingOrder = async () => {
+      if (checking) return;
+      let raw: string | null = null;
+      try {
+        raw = window.localStorage.getItem(PENDING_RZP_KEY);
+      } catch {
+        return;
+      }
+      if (!raw) return;
+      let pending: Record<string, unknown> | null = null;
+      try {
+        pending = JSON.parse(raw) as Record<string, unknown>;
+      } catch {
+        return;
+      }
+      const createdAt = Number(pending?.created_at || 0);
+      if (!pending?.razorpay_order_id || Date.now() - createdAt > 2 * 60 * 60 * 1000) {
+        try {
+          window.localStorage.removeItem(PENDING_RZP_KEY);
+        } catch {
+          // ignore
+        }
+        return;
+      }
+      checking = true;
+      try {
+        const res = await fetch("/api/razorpay/check-order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(pending),
+        });
+        const data = (await res.json()) as { paid?: boolean; order?: ConfirmedOrder };
+        if (data?.paid && data.order?.order_id) {
+          try {
+            window.localStorage.removeItem(PENDING_RZP_KEY);
+          } catch {
+            // ignore
+          }
+          setConfirmed(data.order);
+          setCart({});
+          setStep("done");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      } catch {
+        // non-fatal
+      } finally {
+        checking = false;
+      }
+    };
+
+    recoverPendingOrder();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") recoverPendingOrder();
+    };
+    window.addEventListener("focus", recoverPendingOrder);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("focus", recoverPendingOrder);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
 
   // Cake card photo index & expanded description state
   const [photoIdx, setPhotoIdx] = useState<Record<string, number>>({
@@ -392,13 +458,16 @@ export function CustomerFlow({
       }
 
       const cleanPhone = phone.replace(/\D/g, "").slice(-10);
+      const itemPayload = cartLines.map((l) => ({ sku: l.sku, qty: l.qty }));
       const createRes = await fetch("/api/razorpay/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          items: cartLines.map((l) => ({ sku: l.sku, qty: l.qty })),
+          items: itemPayload,
           customer_name: name.trim(),
           customer_phone: cleanPhone,
+          customer_email: email.trim().toLowerCase(),
+          notes: notes.trim(),
         }),
       });
       const orderData = (await createRes.json()) as {
@@ -414,6 +483,23 @@ export function CustomerFlow({
           orderData.error ||
             "Online Razorpay checkout is temporarily unavailable. Please try again."
         );
+      }
+
+      const pendingSnapshot = {
+        razorpay_order_id: orderData.order_id,
+        preorder_no: orderData.preorder_no || "",
+        pickup_pin: orderData.pickup_pin || "",
+        items: itemPayload,
+        customer_name: name.trim(),
+        customer_phone: cleanPhone,
+        customer_email: email.trim().toLowerCase(),
+        notes: notes.trim(),
+        created_at: Date.now(),
+      };
+      try {
+        window.localStorage.setItem(PENDING_RZP_KEY, JSON.stringify(pendingSnapshot));
+      } catch {
+        // ignore
       }
 
       const refNote =
@@ -444,8 +530,33 @@ export function CustomerFlow({
         },
         theme: { color: "#5C1F24" },
         modal: {
-          ondismiss: () => {
-            setRzpLoading(false);
+          ondismiss: async () => {
+            try {
+              const chkRes = await fetch("/api/razorpay/check-order", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(pendingSnapshot),
+              });
+              const chk = (await chkRes.json()) as {
+                paid?: boolean;
+                order?: ConfirmedOrder;
+              };
+              if (chk?.paid && chk.order?.order_id) {
+                try {
+                  window.localStorage.removeItem(PENDING_RZP_KEY);
+                } catch {
+                  // ignore
+                }
+                setConfirmed(chk.order);
+                setCart({});
+                setStep("done");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }
+            } catch {
+              // ignore
+            } finally {
+              setRzpLoading(false);
+            }
           },
         },
         handler: async (resp: RazorpayCheckoutResponse) => {
@@ -461,7 +572,7 @@ export function CustomerFlow({
                 razorpay_signature: resp.razorpay_signature,
                 preorder_no: orderData.preorder_no || "",
                 pickup_pin: orderData.pickup_pin || "",
-                items: cartLines.map((l) => ({ sku: l.sku, qty: l.qty })),
+                items: itemPayload,
                 customer_name: name.trim(),
                 customer_phone: cleanPhone,
                 customer_email: email.trim().toLowerCase(),
@@ -477,6 +588,11 @@ export function CustomerFlow({
                   "Payment received! Please contact +91 7829000325 with your payment ID: " +
                     resp.razorpay_payment_id
               );
+            }
+            try {
+              window.localStorage.removeItem(PENDING_RZP_KEY);
+            } catch {
+              // ignore
             }
             setConfirmed(verified);
             setCart({});
