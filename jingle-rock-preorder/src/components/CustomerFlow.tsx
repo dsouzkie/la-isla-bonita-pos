@@ -99,7 +99,8 @@ function loadRazorpayScript(): Promise<boolean> {
   });
 }
 
-const CART_KEY = "lib_jr2026_cart_v1";
+const LEGACY_CART_KEY = "lib_jr2026_cart_v1";
+const CART_KEY = "lib_jr2026_cart_christmas_rush_v3";
 
 function compressImageToDataUrl(file: File): Promise<{ base64: string; mime: string }> {
   return new Promise((resolve, reject) => {
@@ -191,6 +192,7 @@ export function CustomerFlow({
   const [step, setStep] = useState<Step>("catalog");
   const [cart, setCart] = useState<Record<string, number>>(() => {
     try {
+      window.localStorage.removeItem(LEGACY_CART_KEY);
       const raw = window.localStorage.getItem(CART_KEY);
       return raw ? (JSON.parse(raw) as Record<string, number>) : {};
     } catch {
