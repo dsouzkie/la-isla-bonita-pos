@@ -152,7 +152,7 @@ function buildVerifiedWhatsAppUrl(params: {
   const total = Number(params.total ?? 0);
   const saleTag =
     discPct === 5
-      ? "⚡ *Christmas Rush Hour · Flat 5% OFF*"
+      ? "🎄 *Holiday Rush Collection · 5% OFF*"
       : discPct > 0
         ? `🎄 *Festive Pre-Order · ${discPct}% OFF*`
         : "";

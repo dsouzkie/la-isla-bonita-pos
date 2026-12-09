@@ -348,9 +348,9 @@ async function handleVerifyPayment(request, env, ctx) {
       '<div style="font-family:Georgia,serif;max-width:540px;margin:0 auto;background:#FFFDF9;border:1px solid #E5D4C0;border-radius:16px;overflow:hidden;">' +
       '<div style="background:#1B4332;color:#FFFDF9;padding:24px;text-align:center;">' +
       '<div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#D4AF37;font-weight:700;">La Isla Bonita &times; Marcelino\'s</div>' +
-      '<div style="display:inline-block;margin-top:8px;padding:4px 10px;border-radius:999px;background:rgba(212,175,55,0.2);border:1px solid rgba(212,175,55,0.6);font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#F8E192;font-weight:800;">Christmas Rush Hour &middot; Final Batch &middot; Flat ' +
+      '<div style="display:inline-block;margin-top:8px;padding:4px 10px;border-radius:999px;background:rgba(212,175,55,0.2);border:1px solid rgba(212,175,55,0.6);font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#F8E192;font-weight:800;">Holiday Rush Collection &middot; Limited Stock &middot; ' +
       discPct +
-      "% OFF (Online Pre-Order &middot; Pickup Only)</div>" +
+      "% OFF (Pre-Order &middot; Pickup Only)</div>" +
       '<h1 style="margin:8px 0 0;font-size:23px;">Payment Verified &amp; Order Confirmed!</h1>' +
       '<div style="font-size:12px;color:#F3E5D0;margin-top:4px;">La Isla Bonita Stall &middot; Jingle Rock 2026 &middot; 18 December 2026</div>' +
       "</div>" +
@@ -386,7 +386,7 @@ async function handleVerifyPayment(request, env, ctx) {
       (subtotalVal > totalVal
         ? '<div style="color:#6D564A;">MRP Subtotal: &#8377;' +
           fmt(subtotalVal) +
-          " &middot; Christmas Rush Hour (" +
+          " &middot; Holiday Rush (" +
           discPct +
           "% OFF): <strong>-&#8377;" +
           fmt(discAmtVal) +
@@ -394,7 +394,7 @@ async function handleVerifyPayment(request, env, ctx) {
         : "") +
       "<div>Order Total (after " +
       discPct +
-      "% Christmas Rush Hour off): <strong>&#8377;" +
+      "% Holiday Rush off): <strong>&#8377;" +
       fmt(totalVal) +
       "</strong></div>" +
       '<div style="color:#1B5E20;">20% Advance Paid: <strong>&#8377;' +

@@ -157,7 +157,7 @@ function downloadPrintableInvoice(order: ConfirmedOrder, config: PublicConfig) {
     <div style="text-align:center;border-bottom:2px solid #5c1f24;padding-bottom:12px;">
       <h1 style="margin:0;color:#5c1f24;">Marcelino's Festive Cakes</h1>
       <div style="font-family:sans-serif;font-size:12px;color:#1e5945;font-weight:bold;">by La Isla Bonita · A Dad's Love in Every Bite</div>
-      <div style="font-family:sans-serif;font-size:12px;margin-top:6px;">Christmas Rush Hour · Pre-Order Invoice #${order.order_id}</div>
+      <div style="font-family:sans-serif;font-size:12px;margin-top:6px;">Holiday Rush Collection · Pre-Order Invoice #${order.order_id}</div>
     </div>
     <div style="text-align:center;background:#5c1f24;color:#fdf8f0;padding:14px;border-radius:12px;margin:16px 0;">
       <div style="font-family:sans-serif;font-size:11px;letter-spacing:2px;color:#c9963b;">4-DIGIT PICKUP PIN</div>
@@ -168,7 +168,7 @@ function downloadPrintableInvoice(order: ConfirmedOrder, config: PublicConfig) {
     <table style="width:100%;border-collapse:collapse;font-family:sans-serif;font-size:13px;">${rows}</table>
     <table style="width:100%;font-family:sans-serif;font-size:13px;margin-top:14px;">
       <tr><td>Original Total</td><td style="text-align:right;">${formatINR(order.subtotal)}</td></tr>
-      <tr style="color:#1e5945;"><td>Christmas Rush Hour (${order.discount_percent}% OFF)</td><td style="text-align:right;">-${formatINR(order.discount_amount)}</td></tr>
+      <tr style="color:#1e5945;"><td>Holiday Rush (${order.discount_percent}% OFF)</td><td style="text-align:right;">-${formatINR(order.discount_amount)}</td></tr>
       <tr style="font-weight:bold;font-size:15px;"><td>Total</td><td style="text-align:right;">${formatINR(order.total)}</td></tr>
       <tr><td>Festive Reservation Advance (${order.advance_percent}%)</td><td style="text-align:right;">${formatINR(order.advance_amount)}</td></tr>
       <tr style="font-weight:bold;color:#7d1e2b;"><td>Balance Due at Pickup</td><td style="text-align:right;">${formatINR(order.balance_amount)}</td></tr>
@@ -659,11 +659,11 @@ export function CustomerFlow({
             <div className="relative z-10 flex flex-col items-center gap-1.5">
               <div className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gold/25 border border-gold/60 text-gold text-[11px] font-extrabold">
                 <span>
-                  ⚡ Christmas Rush Hour · Final Batch · Flat {config.discount_percent}% OFF
+                  🎄 Holiday Rush Collection · Limited Stock · {config.discount_percent}% OFF
                 </span>
               </div>
               <p className="text-[11px] font-semibold text-gold/95 max-w-md leading-relaxed">
-                50 KG sold out in 48 hours! Our final fresh-baked batch is live — exclusive 5% OFF online pre-orders only (not available at the stall)
+                Final limited-stock festive batch for Rich Rum Plum Cake &amp; Royal Velvet Wine Cake · Pre-orders &amp; stall pickups only
               </p>
             </div>
 
@@ -680,14 +680,14 @@ export function CustomerFlow({
             </p>
           </section>
 
-          {/* Christmas Rush Hour Final Batch Spotlight */}
+          {/* Holiday Rush Limited Stock Spotlight */}
           <section className="bg-white dark:bg-[#221716] rounded-2xl border border-border-warm dark:border-white/10 p-3.5 shadow-xs text-center space-y-1">
             <div className="inline-flex items-center justify-center gap-1.5 flex-wrap">
               <p className="text-xs font-extrabold uppercase tracking-wider text-wine dark:text-gold">
-                ⚡ Christmas Rush Hour · Final Stock
+                🎄 Holiday Rush · Limited Stock Release
               </p>
               <span className="px-2 py-0.5 rounded-full bg-gold/25 border border-gold/60 text-mahogany dark:text-gold text-[10px] font-extrabold">
-                Flat {config.discount_percent}% OFF Online Only
+                {config.discount_percent}% OFF Pre-Order Price
               </span>
             </div>
             <p className="text-[11px] text-espresso/75 dark:text-cream/75">
