@@ -157,7 +157,7 @@ function downloadPrintableInvoice(order: ConfirmedOrder, config: PublicConfig) {
     <div style="text-align:center;border-bottom:2px solid #5c1f24;padding-bottom:12px;">
       <h1 style="margin:0;color:#5c1f24;">Marcelino's Festive Cakes</h1>
       <div style="font-family:sans-serif;font-size:12px;color:#1e5945;font-weight:bold;">by La Isla Bonita · A Dad's Love in Every Bite</div>
-      <div style="font-family:sans-serif;font-size:12px;margin-top:6px;">Pre-Order Invoice #${order.order_id}</div>
+      <div style="font-family:sans-serif;font-size:12px;margin-top:6px;">Holiday Rush Collection · Pre-Order Invoice #${order.order_id}</div>
     </div>
     <div style="text-align:center;background:#5c1f24;color:#fdf8f0;padding:14px;border-radius:12px;margin:16px 0;">
       <div style="font-family:sans-serif;font-size:11px;letter-spacing:2px;color:#c9963b;">4-DIGIT PICKUP PIN</div>
@@ -168,7 +168,7 @@ function downloadPrintableInvoice(order: ConfirmedOrder, config: PublicConfig) {
     <table style="width:100%;border-collapse:collapse;font-family:sans-serif;font-size:13px;">${rows}</table>
     <table style="width:100%;font-family:sans-serif;font-size:13px;margin-top:14px;">
       <tr><td>Original Total</td><td style="text-align:right;">${formatINR(order.subtotal)}</td></tr>
-      <tr style="color:#1e5945;"><td>${order.discount_percent}% Pre-Order Discount</td><td style="text-align:right;">-${formatINR(order.discount_amount)}</td></tr>
+      <tr style="color:#1e5945;"><td>Holiday Rush (${order.discount_percent}% OFF)</td><td style="text-align:right;">-${formatINR(order.discount_amount)}</td></tr>
       <tr style="font-weight:bold;font-size:15px;"><td>Total</td><td style="text-align:right;">${formatINR(order.total)}</td></tr>
       <tr><td>Festive Reservation Advance (${order.advance_percent}%)</td><td style="text-align:right;">${formatINR(order.advance_amount)}</td></tr>
       <tr style="font-weight:bold;color:#7d1e2b;"><td>Balance Due at Pickup</td><td style="text-align:right;">${formatINR(order.balance_amount)}</td></tr>

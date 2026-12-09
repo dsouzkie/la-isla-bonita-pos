@@ -138,13 +138,28 @@ function buildVerifiedWhatsAppUrl(params: {
   orderNo: string;
   pickupPin: string;
   itemsSummary: string;
+  subtotal?: number;
+  discountPercent?: number;
+  discountAmount?: number;
+  total?: number;
   advancePaid: number;
   balanceDue: number;
 }): string {
   const digits = params.phone.replace(/\D/g, "").slice(-10);
+  const discPct = Number(params.discountPercent ?? 0);
+  const discAmt = Number(params.discountAmount ?? 0);
+  const subtotal = Number(params.subtotal ?? 0);
+  const total = Number(params.total ?? 0);
+  const saleTag =
+    discPct === 5
+      ? "🎄 *Holiday Rush Collection · 5% OFF*"
+      : discPct > 0
+        ? `🎄 *Festive Pre-Order · ${discPct}% OFF*`
+        : "";
   const msg = [
     `Hi ${params.customerName}! 🎄`,
     ``,
+    ...(saleTag ? [saleTag] : []),
     `Your cake pre-order *${params.orderNo}* with *La Isla Bonita × Marcelino's* has been *successfully verified*! ✅`,
     ``,
     `🔑 *Your 4-Digit Pickup PIN:* *${params.pickupPin}*`,
@@ -157,6 +172,14 @@ function buildVerifiedWhatsAppUrl(params: {
     `• Google Maps: ${EVENT_MAPS_URL}`,
     ``,
     `🍰 *Order:* ${params.itemsSummary}`,
+    ...(subtotal > 0 && discAmt > 0 && total > 0
+      ? [
+          `🏷️ MRP Subtotal: ${formatINR(subtotal)} (${discPct}% OFF: -${formatINR(discAmt)})`,
+          `🧾 Order Total: *${formatINR(total)}*`,
+        ]
+      : total > 0
+        ? [`🧾 Order Total: *${formatINR(total)}*`]
+        : []),
     ...(params.advancePaid > 0
       ? [
           `✅ 20% Advance Paid: ${formatINR(params.advancePaid)}`,
@@ -1486,6 +1509,10 @@ export default function PreordersPage() {
                                   itemsSummary: po.items
                                     .map((it) => `${it.product_name} × ${it.quantity}`)
                                     .join(", "),
+                                  subtotal: Number(po.subtotal ?? 0),
+                                  discountPercent: Number(po.discount_percent ?? 0),
+                                  discountAmount: Number(po.discount_amount ?? 0),
+                                  total: Number(po.total ?? 0),
                                   advancePaid: Number(po.advance_amount ?? 0),
                                   balanceDue: Number(po.balance_amount ?? po.total),
                                 })}
