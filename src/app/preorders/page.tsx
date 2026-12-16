@@ -236,7 +236,8 @@ export default function PreordersPage() {
   const { isAdmin, canViewStats, hasBrand } = useAuth();
   const canSeeMarcelinoStats =
     isAdmin || (canViewStats && hasBrand("marcelinos"));
-  const canCollectFromLookup = isAdmin || !canSeeMarcelinoStats;
+  // Admin (Christy), Sheetal, and all Team Members can jump from Lookup -> POS Pickup to collect balance payment
+  const canCollectFromLookup = true;
   const { isLaptop } = useIsLaptop();
 
   const [orders, setOrders] = useState<PreorderRecord[]>([]);
