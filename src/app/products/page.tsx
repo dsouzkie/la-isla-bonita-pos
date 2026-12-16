@@ -64,7 +64,11 @@ export default function ProductsPage() {
   const lowStockProducts = useMemo(
     () =>
       products.filter(
-        (p) => p.is_active && p.stock_qty <= p.low_stock_threshold
+        (p) =>
+          p.is_active &&
+          (p.brand_id || "la_isla_bonita") !== "la_isla_bonita" &&
+          p.low_stock_threshold > 0 &&
+          p.stock_qty <= p.low_stock_threshold
       ),
     [products]
   );
@@ -259,7 +263,10 @@ export default function ProductsPage() {
             {filteredProducts.map((product) => {
               const isOut = product.stock_qty === 0;
               const isLow =
-                !isOut && product.stock_qty <= product.low_stock_threshold;
+                !isOut &&
+                (product.brand_id || "la_isla_bonita") !== "la_isla_bonita" &&
+                product.low_stock_threshold > 0 &&
+                product.stock_qty <= product.low_stock_threshold;
               const margin =
                 isAdmin && product.cost_price !== null
                   ? product.selling_price - product.cost_price

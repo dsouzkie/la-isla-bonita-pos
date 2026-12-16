@@ -273,7 +273,13 @@ export default function DashboardPage() {
   }, [products, activeTab]);
 
   const lowStockBrandProducts = useMemo(
-    () => brandProducts.filter((p) => p.stock_qty <= p.low_stock_threshold),
+    () =>
+      brandProducts.filter(
+        (p) =>
+          (p.brand_id || "la_isla_bonita") !== "la_isla_bonita" &&
+          p.low_stock_threshold > 0 &&
+          p.stock_qty <= p.low_stock_threshold
+      ),
     [brandProducts]
   );
 

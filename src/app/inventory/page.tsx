@@ -167,7 +167,13 @@ export default function InventoryPage() {
   );
 
   const lowStockItems = useMemo(
-    () => products.filter((p) => p.stock_qty <= p.low_stock_threshold),
+    () =>
+      products.filter(
+        (p) =>
+          (p.brand_id || "la_isla_bonita") !== "la_isla_bonita" &&
+          p.low_stock_threshold > 0 &&
+          p.stock_qty <= p.low_stock_threshold
+      ),
     [products]
   );
 
@@ -499,7 +505,11 @@ export default function InventoryPage() {
               <div className="space-y-2.5">
                 {filteredProducts.map((p) => {
                   const isOut = p.stock_qty === 0;
-                  const isLow = !isOut && p.stock_qty <= p.low_stock_threshold;
+                  const isLow =
+                    !isOut &&
+                    (p.brand_id || "la_isla_bonita") !== "la_isla_bonita" &&
+                    p.low_stock_threshold > 0 &&
+                    p.stock_qty <= p.low_stock_threshold;
                   return (
                     <div
                       key={p.id}
@@ -528,7 +538,10 @@ export default function InventoryPage() {
                               {p.sku}
                             </span>
                             <span>·</span>
-                            <span>Alert at ≤ {p.low_stock_threshold}</span>
+                            {(p.brand_id || "la_isla_bonita") !== "la_isla_bonita" &&
+                              p.low_stock_threshold > 0 && (
+                                <span>Alert at ≤ {p.low_stock_threshold}</span>
+                              )}
                             {p.expiry_date && (
                               <>
                                 <span>·</span>
