@@ -131,8 +131,12 @@ function buildT1ReminderWhatsAppUrl(params: {
   pickupPin: string;
   itemsSummary: string;
   balanceDue: number;
+  breakdownText?: string;
 }): string {
   const digits = params.phone.replace(/\D/g, "").slice(-10);
+  const balLine = params.breakdownText
+    ? `💳 *Balance Due at Pickup:* *${formatINR(params.balanceDue)}* (${params.breakdownText})`
+    : `💳 *Balance Due at Pickup:* *${formatINR(params.balanceDue)}*`;
   const msg = [
     `Hi ${params.customerName}! 🎄✨`,
     ``,
@@ -141,7 +145,7 @@ function buildT1ReminderWhatsAppUrl(params: {
     `🔑 *Your 4-Digit Pickup PIN:* *${params.pickupPin}*`,
     `🧾 *Order ID:* ${params.orderNo}`,
     `🍰 *Items:* ${params.itemsSummary}`,
-    `💳 *Balance Due at Pickup:* *${formatINR(params.balanceDue)}*`,
+    balLine,
     ``,
     `📍 *Pickup Details:*`,
     `• Stall: *La Isla Bonita Stall*`,
@@ -238,6 +242,67 @@ export default function PreordersPage() {
     isAdmin || (canViewStats && hasBrand("marcelinos"));
   // Admin (Christy), Sheetal, and all Team Members can jump from Lookup -> POS Pickup to collect balance payment
   const canCollectFromLookup = true;
+
+  // Build merged WhatsApp payload (Order Nos, PINs, merged item quantities, combined balance + breakdown)
+  const getMergedWaPayload = (po: PreorderRecord) => {
+    const phoneKey = (po.customer_phone || "").replace(/\D/g, "").slice(-10);
+    const isRegular = !(po.is_bulk_order || po.delivery_address);
+    const siblings =
+      isRegular && phoneKey.length === 10
+        ? orders
+            .filter(
+              (o) =>
+                ["booked", "ready"].includes(o.status) &&
+                !(o.is_bulk_order || o.delivery_address) &&
+                (o.customer_phone || "").replace(/\D/g, "").slice(-10) === phoneKey
+            )
+            .sort((a, b) => a.order_no.localeCompare(b.order_no))
+        : [po];
+    const group = siblings.length > 1 ? siblings : [po];
+
+    const qtyMap = new Map<string, number>();
+    for (const o of group) {
+      for (const it of o.items || []) {
+        const key = it.product_name;
+        qtyMap.set(key, (qtyMap.get(key) || 0) + Number(it.quantity || 0));
+      }
+    }
+    const itemsSummary = Array.from(qtyMap.entries())
+      .map(([name, qty]) => `${name} × ${qty}`)
+      .join(", ");
+    const subtotal =
+      Math.round(group.reduce((s, o) => s + Number(o.subtotal || 0), 0) * 100) / 100;
+    const discountAmount =
+      Math.round(group.reduce((s, o) => s + Number(o.discount_amount || 0), 0) * 100) /
+      100;
+    const total =
+      Math.round(group.reduce((s, o) => s + Number(o.total || 0), 0) * 100) / 100;
+    const advancePaid =
+      Math.round(group.reduce((s, o) => s + Number(o.advance_amount || 0), 0) * 100) / 100;
+    const balanceDue =
+      Math.round(
+        group.reduce((s, o) => s + Number(o.balance_amount ?? o.total ?? 0), 0) * 100
+      ) / 100;
+    const breakdownText =
+      group.length > 1
+        ? group.map((o) => formatINR(Number(o.balance_amount ?? o.total ?? 0))).join(" + ")
+        : undefined;
+
+    return {
+      phone: po.customer_phone,
+      customerName: group[0].customer_name,
+      orderNo: group.map((o) => o.order_no).join(" / "),
+      pickupPin: group.map((o) => o.pickup_code).join(" / "),
+      itemsSummary,
+      subtotal,
+      discountPercent: Number(group[0].discount_percent ?? 0),
+      discountAmount,
+      total,
+      advancePaid,
+      balanceDue,
+      breakdownText,
+    };
+  };
   const { isLaptop } = useIsLaptop();
 
   const [orders, setOrders] = useState<PreorderRecord[]>([]);
@@ -1863,21 +1928,7 @@ export default function PreordersPage() {
                           !po.whatsapp_confirmed_sent_at && (
                             <>
                               <a
-                                href={buildVerifiedWhatsAppUrl({
-                                  phone: po.customer_phone,
-                                  customerName: po.customer_name,
-                                  orderNo: po.order_no,
-                                  pickupPin: po.pickup_code,
-                                  itemsSummary: po.items
-                                    .map((it) => `${it.product_name} × ${it.quantity}`)
-                                    .join(", "),
-                                  subtotal: Number(po.subtotal ?? 0),
-                                  discountPercent: Number(po.discount_percent ?? 0),
-                                  discountAmount: Number(po.discount_amount ?? 0),
-                                  total: Number(po.total ?? 0),
-                                  advancePaid: Number(po.advance_amount ?? 0),
-                                  balanceDue: Number(po.balance_amount ?? po.total),
-                                })}
+                                href={buildVerifiedWhatsAppUrl(getMergedWaPayload(po))}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 onClick={() => handleMarkWaSent(po)}
@@ -1960,16 +2011,7 @@ export default function PreordersPage() {
                           !po.reminder_sent_at && (
                             <>
                               <a
-                                href={buildT1ReminderWhatsAppUrl({
-                                  phone: po.customer_phone,
-                                  customerName: po.customer_name,
-                                  orderNo: po.order_no,
-                                  pickupPin: po.pickup_code,
-                                  itemsSummary: po.items
-                                    .map((it) => `${it.product_name} × ${it.quantity}`)
-                                    .join(", "),
-                                  balanceDue: Number(po.balance_amount ?? po.total),
-                                })}
+                                href={buildT1ReminderWhatsAppUrl(getMergedWaPayload(po))}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 onClick={() => handleMarkT1Sent(po)}
@@ -1999,16 +2041,7 @@ export default function PreordersPage() {
                         {["booked", "ready"].includes(po.status) && po.reminder_sent_at && (
                           <>
                             <a
-                              href={buildT1ReminderWhatsAppUrl({
-                                phone: po.customer_phone,
-                                customerName: po.customer_name,
-                                orderNo: po.order_no,
-                                pickupPin: po.pickup_code,
-                                itemsSummary: po.items
-                                  .map((it) => `${it.product_name} × ${it.quantity}`)
-                                  .join(", "),
-                                balanceDue: Number(po.balance_amount ?? po.total),
-                              })}
+                              href={buildT1ReminderWhatsAppUrl(getMergedWaPayload(po))}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-pine/12 text-pine font-bold text-xs"
