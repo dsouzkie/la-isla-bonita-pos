@@ -439,6 +439,51 @@ export function BillingWizard({
     ]
   );
 
+  // Carry Bag (LIB-BAG-001, Rs.25 each, 27 stock) — eligible ONLY for Decor/Candles & Extra Marcelino's Cakes
+  // (NOT for Brownies/Cookies MRC-COK-* and NOT for Pre-Order Pickups)
+  const carryBagProduct = useMemo(
+    () => products.find((p) => p.sku.toUpperCase() === "LIB-BAG-001") ?? null,
+    [products]
+  );
+
+  const hasCarryBagEligibleItem = useMemo(() => {
+    return order.items.some((item) => {
+      const prod = productById.get(item.productId);
+      if (!prod) return false;
+      const sku = (prod.sku || "").toUpperCase();
+      if (sku === "LIB-BAG-001" || sku.startsWith("MRC-COK-")) return false;
+      if (
+        sku.startsWith("MRC-DEC-") ||
+        sku.startsWith("MRC-CND-") ||
+        sku.startsWith("PLUM-") ||
+        sku.startsWith("WINE-") ||
+        resolveProductBrand(prod.brand_id) === "marcelinos"
+      ) {
+        return true;
+      }
+      return false;
+    });
+  }, [order.items, productById]);
+
+  const carryBagCartItem = useMemo(
+    () =>
+      carryBagProduct
+        ? order.items.find((i) => i.productId === carryBagProduct.id) ?? null
+        : null,
+    [order.items, carryBagProduct]
+  );
+
+  const toggleCarryBag = (checked: boolean) => {
+    if (!carryBagProduct) return;
+    if (checked) {
+      if (!carryBagCartItem && carryBagProduct.stock_qty > 0) {
+        addProductToCart(carryBagProduct);
+      }
+    } else if (carryBagCartItem) {
+      handleUpdateQty(carryBagProduct.id, 0);
+    }
+  };
+
   // Brand subtotals for Step 2 display
   const brandSubtotals = useMemo(() => {
     let marcelinos = 0;
@@ -1177,9 +1222,12 @@ export function BillingWizard({
   };
 
   const filteredProducts = useMemo(() => {
+    const visible = products.filter(
+      (p) => p.sku.toUpperCase() !== "LIB-BAG-001"
+    );
     const q = (order.step === 2 ? step2Search : search).trim().toLowerCase();
-    if (!q) return products;
-    return products.filter(
+    if (!q) return visible;
+    return visible.filter(
       (p) =>
         p.name.toLowerCase().includes(q) ||
         p.sku.toLowerCase().includes(q) ||
@@ -1955,6 +2003,66 @@ export function BillingWizard({
                   />
                 </div>
 
+                {/* Carry Bag Add-On (Decor & Extra Cakes only — ₹25/bag) */}
+                {carryBagProduct && hasCarryBagEligibleItem && (
+                  <div className="p-3.5 rounded-xl bg-amber-50/80 border border-amber-300/80 flex flex-wrap items-center justify-between gap-2.5">
+                    <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        disabled={!carryBagCartItem && carryBagProduct.stock_qty <= 0}
+                        checked={Boolean(carryBagCartItem)}
+                        onChange={(e) => toggleCarryBag(e.target.checked)}
+                        className="w-4 h-4 accent-mahogany rounded cursor-pointer"
+                      />
+                      <div>
+                        <div className="text-xs sm:text-sm font-extrabold text-mahogany">
+                          Add Carry Bag (+{formatINR(carryBagProduct.selling_price)} each)
+                        </div>
+                        <div className="text-[11px] text-espresso/70">
+                          {carryBagProduct.stock_qty} left · Added to bill, invoice &amp; email
+                        </div>
+                      </div>
+                    </label>
+                    {carryBagCartItem && (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleUpdateQty(
+                              carryBagProduct.id,
+                              carryBagCartItem.quantity - 1
+                            )
+                          }
+                          className="w-7 h-7 rounded-lg bg-white border border-border-warm flex items-center justify-center cursor-pointer"
+                          aria-label="Decrease carry bags"
+                        >
+                          <Minus className="w-3.5 h-3.5 text-mahogany" />
+                        </button>
+                        <span className="w-6 text-center font-mono text-sm font-extrabold text-mahogany">
+                          {carryBagCartItem.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={carryBagCartItem.quantity >= carryBagProduct.stock_qty}
+                          onClick={() =>
+                            handleUpdateQty(
+                              carryBagProduct.id,
+                              carryBagCartItem.quantity + 1
+                            )
+                          }
+                          className="w-7 h-7 rounded-lg bg-mahogany text-parchment flex items-center justify-center cursor-pointer disabled:opacity-40"
+                          aria-label="Increase carry bags"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="ml-1 font-mono text-xs font-extrabold text-pine">
+                          +{formatINR(carryBagCartItem.quantity * Number(carryBagProduct.selling_price))}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Brand Subtotals */}
                 <div className="p-3.5 rounded-xl bg-parchment border border-border-warm space-y-1 text-sm">
                   {brandSubtotals.marcelinos > 0 && (
@@ -2459,6 +2567,66 @@ export function BillingWizard({
                   </span>
                 </div>
               </div>
+
+              {/* Carry Bag Add-On at Payment (Decor & Extra Cakes only — ₹25/bag) */}
+              {carryBagProduct && hasCarryBagEligibleItem && (
+                <div className="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-300 flex flex-wrap items-center justify-between gap-2.5 shadow-xs">
+                  <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      disabled={!carryBagCartItem && carryBagProduct.stock_qty <= 0}
+                      checked={Boolean(carryBagCartItem)}
+                      onChange={(e) => toggleCarryBag(e.target.checked)}
+                      className="w-4 h-4 accent-mahogany rounded cursor-pointer"
+                    />
+                    <div>
+                      <div className="text-xs sm:text-sm font-extrabold text-mahogany">
+                        Add Carry Bag (+{formatINR(carryBagProduct.selling_price)} each)
+                      </div>
+                      <div className="text-[11px] text-espresso/70">
+                        {carryBagProduct.stock_qty} left · Updates live bill, QR, invoice &amp; email
+                      </div>
+                    </div>
+                  </label>
+                  {carryBagCartItem && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleUpdateQty(
+                            carryBagProduct.id,
+                            carryBagCartItem.quantity - 1
+                          )
+                        }
+                        className="w-7 h-7 rounded-lg bg-white border border-border-warm flex items-center justify-center cursor-pointer"
+                        aria-label="Decrease carry bags"
+                      >
+                        <Minus className="w-3.5 h-3.5 text-mahogany" />
+                      </button>
+                      <span className="w-6 text-center font-mono text-sm font-extrabold text-mahogany">
+                        {carryBagCartItem.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={carryBagCartItem.quantity >= carryBagProduct.stock_qty}
+                        onClick={() =>
+                          handleUpdateQty(
+                            carryBagProduct.id,
+                            carryBagCartItem.quantity + 1
+                          )
+                        }
+                        className="w-7 h-7 rounded-lg bg-mahogany text-parchment flex items-center justify-center cursor-pointer disabled:opacity-40"
+                        aria-label="Increase carry bags"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="ml-1 font-mono text-xs font-extrabold text-pine">
+                        +{formatINR(carryBagCartItem.quantity * Number(carryBagProduct.selling_price))}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Payment Mode Switcher: UPI (Default) | Cash | Split */}
               <div className="grid grid-cols-3 gap-2">

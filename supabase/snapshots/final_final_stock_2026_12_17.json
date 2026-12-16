@@ -1,6 +1,16 @@
 [
   {
     "brand_id": "la_isla_bonita",
+    "product_id": "54ad6b85-1565-48b5-87b5-cbb42a905c9f",
+    "sku": "LIB-BAG-001",
+    "name": "Carry Bag",
+    "stock_qty": 27,
+    "cost_price": "0.00",
+    "selling_price": "25.00",
+    "saved_at": "2026-12-16 19:12:32.124051+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
     "product_id": "a7ab15e7-4bae-435e-b0da-6edc7ad2e652",
     "sku": "MRC-CND-001",
     "name": "Brown & White Straight Candle Holder",
