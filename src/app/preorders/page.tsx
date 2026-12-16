@@ -236,6 +236,7 @@ export default function PreordersPage() {
   const { isAdmin, canViewStats, hasBrand } = useAuth();
   const canSeeMarcelinoStats =
     isAdmin || (canViewStats && hasBrand("marcelinos"));
+  const canCollectFromLookup = isAdmin || !canSeeMarcelinoStats;
   const { isLaptop } = useIsLaptop();
 
   const [orders, setOrders] = useState<PreorderRecord[]>([]);
@@ -1044,7 +1045,17 @@ export default function PreordersPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2">
+            {canCollectFromLookup && (
+              <Link
+                href="/pos?mode=pickup"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-pine hover:bg-pine/90 text-white font-bold text-xs sm:text-sm shadow-sm"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Collect Pre-Order Pickup</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            )}
             {isAdmin && (
               <button
                 type="button"
@@ -1407,13 +1418,16 @@ export default function PreordersPage() {
                           <th className="py-2 pr-3 text-right">Total</th>
                           <th className="py-2 pr-3 text-right">Advance</th>
                           <th className="py-2 text-right">Balance</th>
+                          {canCollectFromLookup && (
+                            <th className="py-2 pl-3 text-right">Pickup</th>
+                          )}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border-warm/60">
                         {filteredReviewOrders.length === 0 ? (
                           <tr>
                             <td
-                              colSpan={6}
+                              colSpan={canCollectFromLookup ? 7 : 6}
                               className="py-6 text-center text-xs text-espresso/60"
                             >
                               No matching pre-orders found.
@@ -1475,6 +1489,30 @@ export default function PreordersPage() {
                                   Math.max(0, o.total - (o.advance_amount || 0))
                               )}
                             </td>
+                            {canCollectFromLookup && (
+                              <td className="py-2.5 pl-3 text-right whitespace-nowrap">
+                                {["booked", "ready"].includes(o.status) &&
+                                !(o.is_bulk_order || o.delivery_address) ? (
+                                  <Link
+                                    href={`/pos?pickup=${encodeURIComponent(o.order_no)}`}
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-pine hover:bg-pine/90 text-white font-bold text-xs shadow-xs"
+                                  >
+                                    <span>Collect &amp; Pay</span>
+                                    <ArrowRight className="w-3.5 h-3.5" />
+                                  </Link>
+                                ) : o.status === "picked_up" ? (
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-pine/15 text-pine text-[10px] font-bold uppercase">
+                                    Picked Up
+                                  </span>
+                                ) : (
+                                  <span className="text-[11px] text-espresso/50">
+                                    {o.is_bulk_order || o.delivery_address
+                                      ? "Delivery"
+                                      : o.status.replace("_", " ")}
+                                  </span>
+                                )}
+                              </td>
+                            )}
                           </tr>
                         ))
                         )}

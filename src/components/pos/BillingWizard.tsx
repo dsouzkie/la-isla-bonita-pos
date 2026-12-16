@@ -171,14 +171,16 @@ type BannerState =
 
 export function BillingWizard({
   initialPickupQuery = "",
+  initialMode,
 }: {
   initialPickupQuery?: string;
+  initialMode?: "scan" | "fast" | "pickup";
 }) {
   const { user, isAdmin } = useAuth();
 
   // Top POS mode switch: Scan | Fast Orders | Pickup
   const [posMode, setPosMode] = useState<"scan" | "fast" | "pickup">(
-    initialPickupQuery ? "pickup" : "scan"
+    initialMode ?? (initialPickupQuery ? "pickup" : "scan")
   );
   const [manageFastOpen, setManageFastOpen] = useState(false);
   const [fastBusyId, setFastBusyId] = useState<string | null>(null);

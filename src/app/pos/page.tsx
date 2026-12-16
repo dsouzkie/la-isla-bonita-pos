@@ -8,7 +8,13 @@ import { BillingWizard } from "@/components/pos/BillingWizard";
 function PosInner() {
   const searchParams = useSearchParams();
   const pickup = searchParams.get("pickup") || "";
-  return <BillingWizard initialPickupQuery={pickup} />;
+  const mode = searchParams.get("mode") || "";
+  return (
+    <BillingWizard
+      initialPickupQuery={pickup}
+      initialMode={mode === "pickup" || Boolean(pickup) ? "pickup" : "scan"}
+    />
+  );
 }
 
 export default function PosPage() {
