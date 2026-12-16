@@ -187,7 +187,7 @@ export function computePlainPaperLayout(
 
   const gap =
     customGapMm !== undefined
-      ? Math.max(1.5, Math.min(5, customGapMm))
+      ? Math.max(0, Math.min(5, customGapMm))
       : base.gapXMm;
   const minMargin = base.minMarginMm ?? 5;
 

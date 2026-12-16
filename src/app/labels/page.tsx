@@ -42,7 +42,7 @@ function LabelsStudioInner() {
   const [search, setSearch] = useState("");
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [presetKey, setPresetKey] = useState<LabelPresetKey>("a4_plain_3x8");
-  const [customGapMm, setCustomGapMm] = useState<number>(2.5);
+  const [customGapMm, setCustomGapMm] = useState<number>(0);
   const [cutGuides, setCutGuides] = useState<CutGuideStyle>("dotted");
   const [hidePrice, setHidePrice] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
@@ -107,10 +107,27 @@ function LabelsStudioInner() {
   const selectLowStockOnly = () => {
     const next: Record<string, number> = {};
     products
-      .filter((p) => p.stock_qty <= p.low_stock_threshold)
+      .filter(
+        (p) =>
+          (p.brand_id || "la_isla_bonita") !== "la_isla_bonita" &&
+          p.low_stock_threshold > 0 &&
+          p.stock_qty <= p.low_stock_threshold
+      )
       .forEach((p) => {
         next[p.id] = 12;
       });
+    setQuantities(next);
+  };
+
+  // Fill exact label count for current walk-in inventory stock_qty (strictly excludes reserved_pickup_stock)
+  const selectCurrentStock = () => {
+    const next: Record<string, number> = {};
+    products.forEach((p) => {
+      const walkInQty = Math.max(0, Math.floor(Number(p.stock_qty || 0)));
+      if (walkInQty > 0) {
+        next[p.id] = Math.min(500, walkInQty);
+      }
+    });
     setQuantities(next);
   };
 
@@ -290,7 +307,16 @@ function LabelsStudioInner() {
               <h2 className="font-serif text-lg font-bold text-mahogany">
                 1. Select Products &amp; Quantities
               </h2>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={selectCurrentStock}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-pine text-white text-xs font-bold shadow-xs hover:bg-pine/90 cursor-pointer"
+                  title="Fill exact labels for current walk-in stock (excludes reserved pre-order stock)"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Current Stock</span>
+                </button>
                 <button
                   type="button"
                   onClick={selectLowStockOnly}
@@ -417,8 +443,6 @@ function LabelsStudioInner() {
                 onChange={(e) => {
                   const k = e.target.value as LabelPresetKey;
                   setPresetKey(k);
-                  const next = LABEL_LAYOUTS[k];
-                  if (next?.isPlainPaper) setCustomGapMm(next.gapXMm);
                 }}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-parchment border border-border-warm font-bold text-sm text-mahogany"
               >
@@ -441,11 +465,15 @@ function LabelsStudioInner() {
                 <div className="p-3 rounded-xl bg-parchment border border-border-warm space-y-1.5">
                   <div className="flex justify-between text-xs font-bold text-mahogany">
                     <span>Cut Gutter Gap</span>
-                    <span>{customGapMm.toFixed(1)} mm</span>
+                    <span>
+                      {customGapMm === 0
+                        ? "0.0 mm (No space · Single cutlines)"
+                        : `${customGapMm.toFixed(1)} mm`}
+                    </span>
                   </div>
                   <input
                     type="range"
-                    min={1.5}
+                    min={0}
                     max={5}
                     step={0.5}
                     value={customGapMm}
@@ -582,27 +610,40 @@ function LabelsStudioInner() {
               overflow: "hidden",
             }}
           >
-            {pageItems.map((prod, slotIdx) => (
-              <div
-                key={`${pageIdx}-${slotIdx}-${prod.id}`}
-                style={{
-                  boxSizing: "border-box",
-                  border:
-                    layout.kind === "a4" && cutGuides === "dotted"
-                      ? "0.35mm dashed #666666"
-                      : layout.kind === "a4" && cutGuides === "corner"
-                        ? "0.25mm dotted #888888"
-                        : "none",
-                }}
-              >
-                <LabelPreviewCard
-                  product={prod}
-                  layout={layout}
-                  hidePrice={hidePrice}
-                  forPrint
-                />
-              </div>
-            ))}
+            {pageItems.map((prod, slotIdx) => {
+              const row = Math.floor(slotIdx / layout.cols);
+              const col = slotIdx % layout.cols;
+              const isZeroGap = layout.gapXMm === 0 && layout.gapYMm === 0;
+              const cutBorder =
+                layout.kind === "a4" && cutGuides === "dotted"
+                  ? "0.28mm dashed #666666"
+                  : layout.kind === "a4" && cutGuides === "corner"
+                    ? "0.25mm dotted #888888"
+                    : "none";
+              return (
+                <div
+                  key={`${pageIdx}-${slotIdx}-${prod.id}`}
+                  style={{
+                    boxSizing: "border-box",
+                    ...(isZeroGap
+                      ? {
+                          borderTop: row === 0 ? cutBorder : "none",
+                          borderLeft: col === 0 ? cutBorder : "none",
+                          borderRight: cutBorder,
+                          borderBottom: cutBorder,
+                        }
+                      : { border: cutBorder }),
+                  }}
+                >
+                  <LabelPreviewCard
+                    product={prod}
+                    layout={layout}
+                    hidePrice={hidePrice}
+                    forPrint
+                  />
+                </div>
+              );
+            })}
           </div>
         ))}
       </div>
