@@ -731,10 +731,11 @@ export function BillingWizard({
     }
     setSplitUpiTicked(false);
     setSplitCashTicked(false);
+    const trimmedName = order.name.trim();
     setOrder((prev) => ({
       ...prev,
-      isWalkIn: true,
-      name: "",
+      isWalkIn: trimmedName.length === 0,
+      name: trimmedName,
       phone: "",
       email: "",
       paymentMode: "UPI",
@@ -1210,7 +1211,7 @@ export function BillingWizard({
             }`}
           >
             <Zap className="w-3.5 h-3.5" />
-            <span>Fast Orders</span>
+            <span>Quick Bill</span>
           </button>
           <button
             type="button"
@@ -1273,10 +1274,10 @@ export function BillingWizard({
             <div>
               <h2 className="font-serif text-lg sm:text-xl font-bold text-mahogany flex items-center gap-2">
                 <Zap className="w-5 h-5 text-cranberry" />
-                <span>Bestsellers &amp; Fast Orders</span>
+                <span>Quick Bill · Brownies, Cookies &amp; Cakes</span>
               </h2>
               <p className="text-xs text-espresso/70">
-                Tap items to add → jumps straight to Payment QR (skips name &amp; phone, deducts stock automatically).
+                Tap items, enter just their name (no phone/email needed) → jumps straight to Payment QR &amp; deducts stock automatically.
               </p>
             </div>
             {isAdmin && (
@@ -1416,23 +1417,42 @@ export function BillingWizard({
           )}
 
           {liveCartItems.length > 0 && (
-            <div className="sticky bottom-3 z-20 bg-mahogany text-parchment rounded-2xl p-3.5 shadow-2xl flex items-center justify-between gap-3">
-              <div>
-                <div className="text-[11px] text-parchment/75 font-bold">
-                  {liveCartItems.reduce((s, i) => s + i.quantity, 0)} item(s) · Walk-in Fast Bill
+            <div className="sticky bottom-3 z-20 bg-mahogany text-parchment rounded-2xl p-3.5 shadow-2xl space-y-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center justify-between sm:block">
+                  <div className="text-[11px] text-parchment/75 font-bold">
+                    {liveCartItems.reduce((s, i) => s + i.quantity, 0)} item(s) · Quick Bill
+                  </div>
+                  <div className="font-mono text-2xl font-black text-gold">
+                    {formatINR(totals.finalTotal)}
+                  </div>
                 </div>
-                <div className="font-mono text-2xl font-black text-gold">
-                  {formatINR(totals.finalTotal)}
+                <div className="flex items-center gap-2 flex-1 sm:max-w-md">
+                  <input
+                    type="text"
+                    value={order.name}
+                    onChange={(e) =>
+                      setOrder((prev) => ({ ...prev, name: e.target.value }))
+                    }
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleFastCheckoutNow();
+                      }
+                    }}
+                    placeholder="Customer name (optional)"
+                    className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-white text-espresso placeholder:text-espresso/45 font-semibold text-sm border border-gold/40 focus:outline-none focus:ring-2 focus:ring-gold"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleFastCheckoutNow}
+                    className="px-4 py-2.5 sm:px-5 sm:py-3 rounded-xl bg-cranberry hover:bg-cranberry-hover text-white font-extrabold text-sm shadow-lg inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                  >
+                    <span>Pay &amp; QR</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={handleFastCheckoutNow}
-                className="px-5 py-3.5 rounded-xl bg-cranberry hover:bg-cranberry-hover text-white font-extrabold text-sm sm:text-base shadow-lg inline-flex items-center gap-2 cursor-pointer"
-              >
-                <span>Pay Now</span>
-                <ArrowRight className="w-5 h-5" />
-              </button>
             </div>
           )}
         </div>
