@@ -201,16 +201,22 @@ function DealsPageInner() {
           </div>
         )}
 
-        {/* Quick 2-Tap Deal Creator (Admin only) */}
-        {isAdmin && (
-          <form
-            onSubmit={handleStartDeal}
-            className="bg-white rounded-2xl border border-border-warm p-5 space-y-4 shadow-xs"
-          >
+        {/* Quick 2-Tap Deal Creator (Admin & Active Team Members) */}
+        <form
+          onSubmit={handleStartDeal}
+          className="bg-white rounded-2xl border border-border-warm p-5 space-y-4 shadow-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 font-serif text-lg font-bold text-mahogany">
               <Plus className="w-5 h-5 text-cranberry" />
               <span>Start a New Day Deal</span>
             </div>
+            {!isAdmin && (
+              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-900">
+                Admin is notified automatically when you set a Day Deal
+              </span>
+            )}
+          </div>
 
             {/* Scope */}
             <div className="grid grid-cols-3 gap-2">
@@ -377,7 +383,6 @@ function DealsPageInner() {
               </button>
             </div>
           </form>
-        )}
 
         {/* Active Deals */}
         <div className="space-y-3">
@@ -442,16 +447,14 @@ function DealsPageInner() {
                       </div>
                     </div>
 
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        onClick={() => handleStop(rule)}
-                        className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-cranberry/10 text-cranberry font-bold text-xs shrink-0 cursor-pointer"
-                      >
-                        <StopCircle className="w-4 h-4" />
-                        <span>Stop</span>
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleStop(rule)}
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-cranberry/10 text-cranberry font-bold text-xs shrink-0 cursor-pointer"
+                    >
+                      <StopCircle className="w-4 h-4" />
+                      <span>Stop</span>
+                    </button>
                   </div>
                 );
               })}

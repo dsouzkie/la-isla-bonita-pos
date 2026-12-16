@@ -26,6 +26,7 @@ import {
   Monitor,
   AlertTriangle,
   MailWarning,
+  Bell,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth/auth-context";
 import { getActiveEvent, type StallEvent } from "@/lib/repositories/events";
@@ -87,6 +88,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [eventLoaded, setEventLoaded] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [unsentEmailCount, setUnsentEmailCount] = useState(0);
+  const [adminAlerts, setAdminAlerts] = useState<
+    { id: string; title: string; message: string; created_at: string }[]
+  >([]);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -228,6 +232,54 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       mounted = false;
     };
   }, [user, isAdmin, isDemoMode]);
+
+  // Live Admin notifications (e.g., when a Team Member sets or stops a Day Deal)
+  useEffect(() => {
+    if (!user || !isAdmin || isDemoMode || !isSupabaseConfigured()) {
+      setAdminAlerts([]);
+      return;
+    }
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    let mounted = true;
+    const loadAlerts = async () => {
+      const { data } = await supabase
+        .from("admin_notifications")
+        .select("id, title, message, created_at")
+        .eq("is_read", false)
+        .order("created_at", { ascending: false })
+        .limit(5);
+      if (mounted && data) {
+        setAdminAlerts(
+          data as { id: string; title: string; message: string; created_at: string }[]
+        );
+      }
+    };
+    loadAlerts();
+    const ch = supabase
+      .channel("appshell-admin-notifications")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "admin_notifications" },
+        loadAlerts
+      )
+      .subscribe();
+    return () => {
+      mounted = false;
+      supabase.removeChannel(ch);
+    };
+  }, [user, isAdmin, isDemoMode]);
+
+  const dismissAdminAlert = async (alertId: string) => {
+    setAdminAlerts((prev) => prev.filter((a) => a.id !== alertId));
+    const supabase = getSupabaseBrowserClient();
+    if (supabase) {
+      await supabase
+        .from("admin_notifications")
+        .update({ is_read: true })
+        .eq("id", alertId);
+    }
+  };
 
   useEffect(() => {
     setMoreOpen(false);
@@ -442,6 +494,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </Link>
               )}
             </div>
+          </div>
+        )}
+
+        {/* Live Admin Alerts (Day Deals created/stopped by Team Members) */}
+        {isAdmin && adminAlerts.length > 0 && (
+          <div className="no-print px-3 sm:px-4 pt-2 space-y-1.5">
+            {adminAlerts.map((al) => (
+              <div
+                key={al.id}
+                className="max-w-6xl mx-auto flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs shadow-xs"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Bell className="w-4 h-4 text-cranberry shrink-0" />
+                  <span className="font-bold truncate">{al.title}:</span>
+                  <span className="truncate">{al.message}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => dismissAdminAlert(al.id)}
+                  className="px-2 py-1 rounded-lg bg-white border border-amber-300 text-[11px] font-bold text-amber-900 hover:bg-amber-100 shrink-0 cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
+            ))}
           </div>
         )}
 

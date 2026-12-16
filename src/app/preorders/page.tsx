@@ -233,7 +233,9 @@ function isoDateOffset(days: number): string {
 }
 
 export default function PreordersPage() {
-  const { isAdmin, canViewStats } = useAuth();
+  const { isAdmin, canViewStats, hasBrand } = useAuth();
+  const canSeeMarcelinoStats =
+    isAdmin || (canViewStats && hasBrand("marcelinos"));
   const { isLaptop } = useIsLaptop();
 
   const [orders, setOrders] = useState<PreorderRecord[]>([]);
@@ -1149,7 +1151,13 @@ export default function PreordersPage() {
                   { id: "closed", label: "Completed / Cancelled", count: null },
                 ] as const)
               : ([
-                  { id: "review", label: "Pre-Order Stats", count: reviewStats.totalOrders },
+                  {
+                    id: "review",
+                    label: canSeeMarcelinoStats
+                      ? "Pre-Order Stats"
+                      : "Pre-Order Lookup",
+                    count: reviewStats.totalOrders,
+                  },
                 ] as const)
           ).map((t) => (
             <button
@@ -1186,6 +1194,8 @@ export default function PreordersPage() {
               </div>
             ) : (
               <>
+                {canSeeMarcelinoStats && (
+                  <>
                 {/* Top KPI Cards */}
                 <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
                   <div className="bg-white rounded-2xl border border-border-warm p-4 shadow-xs">
@@ -1366,6 +1376,8 @@ export default function PreordersPage() {
                     </div>
                   )}
                 </div>
+                  </>
+                )}
 
                 {/* Whole Orders List Table with Instant Search */}
                 <div className="bg-white rounded-2xl border border-border-warm p-4 sm:p-5 space-y-3 shadow-xs">
