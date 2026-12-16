@@ -24,6 +24,8 @@ export interface DisplayStatePayload {
   paymentRef?: string;
   qrImageUrl?: string | null;
   invoiceNumber?: string;
+  mergedHeader?: string;
+  mergedBreakdown?: string;
   updatedAt: string;
 }
 

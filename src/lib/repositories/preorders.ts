@@ -173,6 +173,156 @@ export async function completePreorderPickup(input: {
   return fullInv as Invoice;
 }
 
+export interface MergedOrderSlice {
+  id: string;
+  order_no: string;
+  pickup_code: string;
+  total: number;
+  advance_amount: number;
+  balance_amount: number;
+}
+
+export interface MergedPreorderRecord extends PreorderRecord {
+  mergedIds?: string[];
+  mergedOrders?: MergedOrderSlice[];
+}
+
+/**
+ * Merges active (booked/ready) non-bulk pre-orders belonging to the same customer
+ * (same 10-digit phone) into a single consolidated pickup card so staff collect
+ * one payment and show the combined order/PIN/breakdown on the POS & customer screen.
+ */
+export function groupMergedPreorders(
+  orders: PreorderRecord[]
+): MergedPreorderRecord[] {
+  const activeByPhone = new Map<string, PreorderRecord[]>();
+  const passthrough: MergedPreorderRecord[] = [];
+
+  for (const o of orders) {
+    const isActiveRegular =
+      ["booked", "ready"].includes(o.status) &&
+      !(o.is_bulk_order || o.delivery_address);
+    const phoneKey = (o.customer_phone || "").replace(/\D/g, "").slice(-10);
+    if (isActiveRegular && phoneKey.length === 10) {
+      const arr = activeByPhone.get(phoneKey) || [];
+      arr.push(o);
+      activeByPhone.set(phoneKey, arr);
+    } else {
+      passthrough.push(o);
+    }
+  }
+
+  const mergedResult: MergedPreorderRecord[] = [];
+  for (const group of activeByPhone.values()) {
+    if (group.length === 1) {
+      mergedResult.push(group[0]);
+      continue;
+    }
+    const sorted = [...group].sort((a, b) =>
+      a.order_no.localeCompare(b.order_no)
+    );
+    const first = sorted[0];
+    const totalSubtotal =
+      Math.round(sorted.reduce((s, o) => s + Number(o.subtotal || 0), 0) * 100) /
+      100;
+    const totalDiscount =
+      Math.round(
+        sorted.reduce((s, o) => s + Number(o.discount_amount || 0), 0) * 100
+      ) / 100;
+    const totalAmount =
+      Math.round(sorted.reduce((s, o) => s + Number(o.total || 0), 0) * 100) /
+      100;
+    const totalAdvance =
+      Math.round(
+        sorted.reduce((s, o) => s + Number(o.advance_amount || 0), 0) * 100
+      ) / 100;
+    const totalBalance =
+      Math.round(
+        sorted.reduce(
+          (s, o) =>
+            s +
+            Number(
+              o.balance_amount ??
+                Math.max(0, Number(o.total || 0) - Number(o.advance_amount || 0))
+            ),
+          0
+        ) * 100
+      ) / 100;
+
+    mergedResult.push({
+      ...first,
+      order_no: sorted.map((o) => o.order_no).join(" / "),
+      pickup_code: sorted.map((o) => o.pickup_code).join(" / "),
+      subtotal: totalSubtotal,
+      discount_amount: totalDiscount,
+      total: totalAmount,
+      advance_amount: totalAdvance,
+      balance_amount: totalBalance,
+      items: sorted.flatMap((o) => o.items || []),
+      mergedIds: sorted.map((o) => o.id),
+      mergedOrders: sorted.map((o) => ({
+        id: o.id,
+        order_no: o.order_no,
+        pickup_code: o.pickup_code,
+        total: Number(o.total || 0),
+        advance_amount: Number(o.advance_amount || 0),
+        balance_amount: Number(
+          o.balance_amount ??
+            Math.max(0, Number(o.total || 0) - Number(o.advance_amount || 0))
+        ),
+      })),
+    });
+  }
+
+  return [...mergedResult, ...passthrough].sort((a, b) =>
+    (b.created_at || "").localeCompare(a.created_at || "")
+  );
+}
+
+export async function completeMergedPreorderPickup(input: {
+  preorderIds: string[];
+  paymentMode: PaymentMode;
+  payments: PaymentSplitEntry[];
+  upiAccountId: string | null;
+  paymentRef: string;
+  clientOfflineId: string;
+  editedItems?: {
+    product_id: string;
+    quantity: number;
+    item_discount_amount: number;
+  }[] | null;
+  extraDiscountAmount?: number;
+  extraDiscountReason?: string | null;
+}): Promise<Invoice> {
+  if (!isSupabaseConfigured()) {
+    throw new Error("Pre-order pickup requires a live Supabase connection.");
+  }
+  const supabase = getSupabaseBrowserClient()!;
+  const { data, error } = await supabase.rpc("complete_merged_preorder_pickup", {
+    p_preorder_ids: input.preorderIds,
+    p_payment_mode: input.paymentMode,
+    p_payments: input.payments,
+    p_upi_account_id: input.upiAccountId,
+    p_payment_ref: input.paymentRef,
+    p_client_offline_id: input.clientOfflineId,
+    p_edited_items: input.editedItems ?? null,
+    p_extra_discount_amount: input.extraDiscountAmount ?? 0,
+    p_extra_discount_reason: input.extraDiscountReason ?? null,
+  });
+  if (error) throw new Error(error.message);
+
+  const res = data as { invoice_id: string };
+  const { data: fullInv, error: invErr } = await supabase
+    .from("invoices")
+    .select("*, items:invoice_items(*)")
+    .eq("id", res.invoice_id)
+    .single();
+  if (invErr || !fullInv) {
+    throw new Error(invErr?.message || "Pickup paid, failed to reload invoice.");
+  }
+  return fullInv as Invoice;
+}
+
 export interface AdminPreorderRecord {
   id: string;
   order_id: string;

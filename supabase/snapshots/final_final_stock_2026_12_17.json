@@ -1,0 +1,612 @@
+[
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "a7ab15e7-4bae-435e-b0da-6edc7ad2e652",
+    "sku": "MRC-CND-001",
+    "name": "Brown & White Straight Candle Holder",
+    "stock_qty": 1,
+    "cost_price": "750.00",
+    "selling_price": "1600.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "713447ad-abd6-4588-9395-c55891cc3627",
+    "sku": "MRC-CND-002",
+    "name": "Brown & White Candle Holder with RedHF",
+    "stock_qty": 1,
+    "cost_price": "550.00",
+    "selling_price": "1500.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "38616ad2-d3b5-4a09-8ea4-2f1032a29e3f",
+    "sku": "MRC-CND-003",
+    "name": "4-Piece Red Metallic Candles",
+    "stock_qty": 1,
+    "cost_price": "170.00",
+    "selling_price": "500.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "e840df01-a6e1-4b74-a07c-83cb612048f7",
+    "sku": "MRC-CND-004",
+    "name": "Red Candle (Big)",
+    "stock_qty": 1,
+    "cost_price": "100.00",
+    "selling_price": "120.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "52ebebb2-95d9-4d59-ad5e-7f81084fe0a4",
+    "sku": "MRC-CND-005",
+    "name": "Red Candle (Medium)",
+    "stock_qty": 1,
+    "cost_price": "80.00",
+    "selling_price": "100.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "a399635e-1ed7-4565-bad3-b2c64607c1c7",
+    "sku": "MRC-CND-006",
+    "name": "Red Candle (Small)",
+    "stock_qty": 1,
+    "cost_price": "50.00",
+    "selling_price": "80.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "21d09c42-b6fe-4441-bc9d-9efb2f05d212",
+    "sku": "MRC-CND-007",
+    "name": "Glass candle holder [Set of 2] Matka",
+    "stock_qty": 1,
+    "cost_price": "400.00",
+    "selling_price": "650.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "a9ae2aed-44ae-433a-8325-bfe515304a04",
+    "sku": "MRC-CND-008",
+    "name": "Glass candle holder [Set of 2] Tube",
+    "stock_qty": 1,
+    "cost_price": "400.00",
+    "selling_price": "650.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "a3d896f2-245e-4041-866b-0cd2c4d4af26",
+    "sku": "MRC-CND-009",
+    "name": "Glass candle holder [Set of 2] Round",
+    "stock_qty": 2,
+    "cost_price": "600.00",
+    "selling_price": "1000.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "65bcea46-4562-45e4-9cd7-2b031df4e8c5",
+    "sku": "MRC-CND-010",
+    "name": "White metal candle holder [Set of 2]",
+    "stock_qty": 1,
+    "cost_price": "400.00",
+    "selling_price": "800.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "32da5d8a-9b45-4b63-b23a-6596570b6f08",
+    "sku": "MRC-CND-011",
+    "name": "Glass candle holder wine [Set of 2]",
+    "stock_qty": 1,
+    "cost_price": "400.00",
+    "selling_price": "650.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "7da6f9fc-a651-4fe4-837a-0e095d61f135",
+    "sku": "MRC-CND-012",
+    "name": "Long Wine Glass Candle Stand",
+    "stock_qty": 4,
+    "cost_price": "500.00",
+    "selling_price": "700.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "bff3f454-8a12-4820-b341-040ace8fe059",
+    "sku": "MRC-COK-001",
+    "name": "Chocolate Brownie",
+    "stock_qty": 63,
+    "cost_price": "72.50",
+    "selling_price": "150.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "ec2230e6-124a-4ce7-9868-54e3c89eba39",
+    "sku": "MRC-COK-002",
+    "name": "Choco Chip Cookie",
+    "stock_qty": 18,
+    "cost_price": "40.00",
+    "selling_price": "120.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "4fc8a143-e142-41f0-9efb-f222e887fc6a",
+    "sku": "MRC-COK-003",
+    "name": "Chocolate Fudge Cookie",
+    "stock_qty": 18,
+    "cost_price": "40.00",
+    "selling_price": "130.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "3917331b-b670-4eaf-be25-df238ba765a4",
+    "sku": "MRC-COK-004",
+    "name": "Red Velvet Cookie",
+    "stock_qty": 12,
+    "cost_price": "45.00",
+    "selling_price": "130.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "f2dc44ec-dd7e-404b-bcd3-ffdca98bd5e6",
+    "sku": "MRC-DEC-001",
+    "name": "Golden Reindeer",
+    "stock_qty": 1,
+    "cost_price": "400.00",
+    "selling_price": "1250.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "6e5076b6-170f-46bc-bec2-75905201c69e",
+    "sku": "MRC-DEC-002",
+    "name": "White Snowflake",
+    "stock_qty": 1,
+    "cost_price": "100.00",
+    "selling_price": "250.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "eee5dceb-aac4-42af-8bbe-89e1209746cd",
+    "sku": "MRC-DEC-003",
+    "name": "Silver Glass Balls [Set of 12]",
+    "stock_qty": 1,
+    "cost_price": "380.00",
+    "selling_price": "550.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "c1906d8b-ad06-4cbf-9336-a14eefba411f",
+    "sku": "MRC-DEC-004",
+    "name": "Golden Glass Balls [ Set of 6]",
+    "stock_qty": 1,
+    "cost_price": "400.00",
+    "selling_price": "800.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "b95ce73d-ff22-411f-93fe-483d4ae27fd5",
+    "sku": "MRC-DEC-005",
+    "name": "Red Ball Hanging ( cone n cherry)",
+    "stock_qty": 2,
+    "cost_price": "120.00",
+    "selling_price": "200.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "6838422c-7c39-481b-ac78-4b9ebdde144c",
+    "sku": "MRC-DEC-006",
+    "name": "Nut Cracker",
+    "stock_qty": 2,
+    "cost_price": "500.00",
+    "selling_price": "1500.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "1f66568a-1bfa-4788-852d-e25a086ba2ce",
+    "sku": "MRC-DEC-007",
+    "name": "White Big Ball (Set of 8)",
+    "stock_qty": 3,
+    "cost_price": "180.00",
+    "selling_price": "300.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "cbc0f544-6a93-4d02-9bdd-d609c36745e7",
+    "sku": "MRC-DEC-008",
+    "name": "Coloured Ball (Set of 3)",
+    "stock_qty": 2,
+    "cost_price": "200.00",
+    "selling_price": "400.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "b8307221-5830-4ea2-8b6f-99e0221c6750",
+    "sku": "MRC-DEC-009",
+    "name": "Santa Snow",
+    "stock_qty": 1,
+    "cost_price": "550.00",
+    "selling_price": "900.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "baf95291-4116-420e-b392-c2a38bf11d30",
+    "sku": "MRC-DEC-010",
+    "name": "Table Centre Piece (Candle Stand)",
+    "stock_qty": 2,
+    "cost_price": "120.00",
+    "selling_price": "250.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "65032527-d031-4bce-b000-b6a218bbfcd5",
+    "sku": "MRC-DEC-011",
+    "name": "White Snow Ball (Set of 3)",
+    "stock_qty": 2,
+    "cost_price": "250.00",
+    "selling_price": "450.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "7721ab1a-0ab9-4458-8406-256b005593a9",
+    "sku": "MRC-DEC-012",
+    "name": "Big Brown Bell with Cherry",
+    "stock_qty": 1,
+    "cost_price": "1100.00",
+    "selling_price": "2000.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "64f5644b-732f-4ed2-a4c0-391a5e35e814",
+    "sku": "MRC-DEC-013",
+    "name": "Jute Flowers",
+    "stock_qty": 9,
+    "cost_price": "150.00",
+    "selling_price": "200.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "3d4d82c7-d22f-4e50-969f-132da5eb529f",
+    "sku": "MRC-DEC-014",
+    "name": "Big Wreath with Red Cherries (1 Cone)",
+    "stock_qty": 1,
+    "cost_price": "1500.00",
+    "selling_price": "3000.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "3cc022fe-7a68-485b-86c0-3a6c89ec5e41",
+    "sku": "MRC-DEC-015",
+    "name": "Medium Green Wreath with RF and GC",
+    "stock_qty": 1,
+    "cost_price": "950.00",
+    "selling_price": "1500.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "49542646-0621-4400-8306-7c08c54f864e",
+    "sku": "MRC-DEC-016",
+    "name": "White Wreath with Bow",
+    "stock_qty": 1,
+    "cost_price": "700.00",
+    "selling_price": "1000.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "2b5c60b4-b3fa-4a52-903c-bad0747e87ef",
+    "sku": "MRC-DEC-017",
+    "name": "Small Wreath",
+    "stock_qty": 1,
+    "cost_price": "250.00",
+    "selling_price": "400.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "dd211b5c-6f16-42df-84a3-5ab5cdc80105",
+    "sku": "MRC-DEC-018",
+    "name": "Table Wreath",
+    "stock_qty": 1,
+    "cost_price": "2000.00",
+    "selling_price": "3500.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "7b5f76b1-5f27-43eb-bdb5-cd954fe590f2",
+    "sku": "MRC-DEC-019",
+    "name": "Big Golden Bow",
+    "stock_qty": 1,
+    "cost_price": "200.00",
+    "selling_price": "300.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "4a3b1570-4025-4908-a43c-8648bffe368e",
+    "sku": "MRC-DEC-020",
+    "name": "Santa Stocking",
+    "stock_qty": 1,
+    "cost_price": "280.00",
+    "selling_price": "480.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "4053bd53-51aa-4bec-bec1-13b7edee059a",
+    "sku": "MRC-DEC-021",
+    "name": "Tree green ferns with pine stand",
+    "stock_qty": 1,
+    "cost_price": "250.00",
+    "selling_price": "400.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "fa3a63be-270a-4460-97fa-3f980381a16c",
+    "sku": "MRC-DEC-022",
+    "name": "Red Velvet star with gold hanger",
+    "stock_qty": 1,
+    "cost_price": "180.00",
+    "selling_price": "250.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "f9dcbc5f-7895-4ff4-adbc-e332f16370eb",
+    "sku": "MRC-DEC-023",
+    "name": "Red Stocking box",
+    "stock_qty": 1,
+    "cost_price": "180.00",
+    "selling_price": "250.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "5f3f272b-3f98-4642-9b1c-fce1ca2129f9",
+    "sku": "MRC-DEC-024",
+    "name": "Small snowman (plastic)",
+    "stock_qty": 2,
+    "cost_price": "180.00",
+    "selling_price": "360.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "20300c54-da4d-4694-ab86-7c3c42f69344",
+    "sku": "MRC-DEC-025",
+    "name": "White small wreath",
+    "stock_qty": 2,
+    "cost_price": "100.00",
+    "selling_price": "150.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "633601ec-7e2f-4bda-85af-37573848b3ad",
+    "sku": "MRC-DEC-026",
+    "name": "Tree Gold & Green",
+    "stock_qty": 1,
+    "cost_price": "550.00",
+    "selling_price": "1000.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "31843d5d-634d-4ca6-89c2-7d5a1ef65805",
+    "sku": "MRC-DEC-027",
+    "name": "Big white wreath",
+    "stock_qty": 1,
+    "cost_price": "950.00",
+    "selling_price": "1700.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "e455be07-6dfa-4434-8484-5ddf3fb48562",
+    "sku": "MRC-DEC-028",
+    "name": "White big bell",
+    "stock_qty": 1,
+    "cost_price": "750.00",
+    "selling_price": "1000.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "454b72fb-cc35-41e3-9e95-82ed67e368c4",
+    "sku": "MRC-DEC-029",
+    "name": "Red Velvet bell",
+    "stock_qty": 1,
+    "cost_price": "180.00",
+    "selling_price": "250.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "f19991e7-7e63-4cb5-91b6-df0731f8be84",
+    "sku": "MRC-DEC-030",
+    "name": "Red Velvet Reindeer",
+    "stock_qty": 1,
+    "cost_price": "280.00",
+    "selling_price": "480.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "85fe8147-59d0-4312-ae94-a135cdc88945",
+    "sku": "MRC-DEC-031",
+    "name": "Small Golden bow",
+    "stock_qty": 1,
+    "cost_price": "250.00",
+    "selling_price": "300.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "936dcbe2-7113-42dd-ba6d-f4735e513a53",
+    "sku": "MRC-DEC-032",
+    "name": "Bells with M.C.",
+    "stock_qty": 1,
+    "cost_price": "250.00",
+    "selling_price": "350.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "867a3299-bde4-482a-998c-3b687f361f3f",
+    "sku": "MRC-DEC-033",
+    "name": "Red Velvet house hanging",
+    "stock_qty": 1,
+    "cost_price": "180.00",
+    "selling_price": "300.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "5217b8ed-2f74-401d-93fd-ced108e62b2a",
+    "sku": "MRC-DEC-034",
+    "name": "Berry Bush Vase Bunch",
+    "stock_qty": 1,
+    "cost_price": "500.00",
+    "selling_price": "1500.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "2395928b-89c7-4749-ac90-331e0a581d5a",
+    "sku": "MRC-DEC-035",
+    "name": "Nativity Set",
+    "stock_qty": 1,
+    "cost_price": "2000.00",
+    "selling_price": "4500.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "e552bcc8-a063-4e12-8bf8-cc2cc39ba3a1",
+    "sku": "MRC-DEC-036",
+    "name": "House Box - White",
+    "stock_qty": 1,
+    "cost_price": "1500.00",
+    "selling_price": "2500.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "3fa309f1-f7c1-43d3-a66e-58f7dcd527c7",
+    "sku": "MRC-DEC-037",
+    "name": "Golden Glass Ball (Set of 12)",
+    "stock_qty": 1,
+    "cost_price": "380.00",
+    "selling_price": "550.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "la_isla_bonita",
+    "product_id": "90375972-050c-412d-ba68-4067ac3e28bc",
+    "sku": "MRC-DEC-038",
+    "name": "Jute Balls [Set of 2]",
+    "stock_qty": 2,
+    "cost_price": "250.00",
+    "selling_price": "500.00",
+    "saved_at": "2026-12-16 10:59:06.157865+00"
+  },
+  {
+    "brand_id": "marcelinos",
+    "product_id": "ab491cd3-b821-4dea-8e5d-c744b48dc8e8",
+    "sku": "FESTIVE-BOX-BULK",
+    "name": "Festive Packing Boxes (15 pcs)",
+    "stock_qty": 0,
+    "cost_price": "425.00",
+    "selling_price": "500.00",
+    "saved_at": "2026-12-16 18:30:36.022521+00"
+  },
+  {
+    "brand_id": "marcelinos",
+    "product_id": "a6860231-a340-4291-a50c-b126f779b84b",
+    "sku": "PLUM-1KG",
+    "name": "Marcelino's Signature Rich Rum Plum Cake (1kg)",
+    "stock_qty": 0,
+    "cost_price": "636.00",
+    "selling_price": "1495.00",
+    "saved_at": "2026-12-16 18:30:36.022521+00"
+  },
+  {
+    "brand_id": "marcelinos",
+    "product_id": "a3fcde0f-a0fe-4a93-9fc8-a10ab78160ee",
+    "sku": "PLUM-250",
+    "name": "Marcelino's Signature Rich Rum Plum Cake (250g)",
+    "stock_qty": 8,
+    "cost_price": "171.00",
+    "selling_price": "390.00",
+    "saved_at": "2026-12-16 18:30:36.022521+00"
+  },
+  {
+    "brand_id": "marcelinos",
+    "product_id": "404f9d43-72f3-48a5-a1dc-a595ec85ab5c",
+    "sku": "PLUM-500",
+    "name": "Marcelino's Signature Rich Rum Plum Cake (500g)",
+    "stock_qty": 5,
+    "cost_price": "326.00",
+    "selling_price": "760.00",
+    "saved_at": "2026-12-16 18:30:36.022521+00"
+  },
+  {
+    "brand_id": "marcelinos",
+    "product_id": "57509c1b-a3cb-4936-949a-37f7ca22aac7",
+    "sku": "WINE-1KG",
+    "name": "Marcelino's Royal Velvet Wine Cake (1kg)",
+    "stock_qty": 0,
+    "cost_price": "585.00",
+    "selling_price": "950.00",
+    "saved_at": "2026-12-16 18:30:36.022521+00"
+  },
+  {
+    "brand_id": "marcelinos",
+    "product_id": "9c896400-d4a5-4a57-847d-e3c9d5b4531a",
+    "sku": "WINE-250",
+    "name": "Marcelino's Royal Velvet Wine Cake (250g)",
+    "stock_qty": 3,
+    "cost_price": "155.00",
+    "selling_price": "285.00",
+    "saved_at": "2026-12-16 18:30:36.022521+00"
+  },
+  {
+    "brand_id": "marcelinos",
+    "product_id": "7704fe70-ec8f-4d56-9c78-154834a3e934",
+    "sku": "WINE-500",
+    "name": "Marcelino's Royal Velvet Wine Cake (500g)",
+    "stock_qty": 8,
+    "cost_price": "295.00",
+    "selling_price": "525.00",
+    "saved_at": "2026-12-16 18:30:36.022521+00"
+  }
+]

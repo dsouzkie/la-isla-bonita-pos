@@ -25,9 +25,11 @@ import {
   pushDisplayState,
 } from "@/lib/realtime/display";
 import {
+  completeMergedPreorderPickup,
   completePreorderPickup,
   findPreorders,
-  type PreorderRecord,
+  groupMergedPreorders,
+  type MergedPreorderRecord,
 } from "@/lib/repositories/preorders";
 import { listProducts } from "@/lib/repositories/products";
 import { reservePaymentRef } from "@/lib/repositories/sales";
@@ -65,12 +67,12 @@ export function PickupTab({
   onPickupPaid,
 }: PickupTabProps) {
   const [query, setQuery] = useState(initialQuery);
-  const [orders, setOrders] = useState<PreorderRecord[]>([]);
+  const [orders, setOrders] = useState<MergedPreorderRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [showQrScanner, setShowQrScanner] = useState(false);
 
   // Selected order ready for Step 4 Payment (editable at pickup!)
-  const [selected, setSelected] = useState<PreorderRecord | null>(null);
+  const [selected, setSelected] = useState<MergedPreorderRecord | null>(null);
   const [catalogProducts, setCatalogProducts] = useState<Product[]>([]);
   const [editLines, setEditLines] = useState<EditablePickupLine[]>([]);
   const [itemsModified, setItemsModified] = useState(false);
@@ -97,8 +99,25 @@ export function PickupTab({
     setLoading(true);
     setError(null);
     try {
-      const results = await findPreorders(q);
-      setOrders(results);
+      // Load full list first so multi-order customers always stay grouped even when searching by one PIN/Order No
+      const raw = await findPreorders("");
+      const merged = groupMergedPreorders(raw);
+      const needle = q.trim().toLowerCase();
+      const filtered = !needle
+        ? merged
+        : merged.filter((po) => {
+            const hay = [
+              po.order_no,
+              po.pickup_code,
+              po.customer_name,
+              po.customer_phone,
+              ...(po.mergedOrders?.flatMap((m) => [m.order_no, m.pickup_code]) || []),
+            ]
+              .join(" ")
+              .toLowerCase();
+            return hay.includes(needle);
+          });
+      setOrders(filtered);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not search pre-orders."
@@ -138,7 +157,7 @@ export function PickupTab({
   const advancePaid = selected ? round2(selected.advance_amount ?? 0) : 0;
   const balanceDue = selected ? Math.max(0, round2(finalTotal - advancePaid)) : 0;
 
-  const openPaymentFor = async (po: PreorderRecord) => {
+  const openPaymentFor = async (po: MergedPreorderRecord) => {
     setError(null);
     setSelected(po);
     setEditLines(
@@ -242,6 +261,18 @@ export function PickupTab({
           ? splitCashAmt
           : 0;
 
+    const isMerged = Boolean(
+      selected.mergedOrders && selected.mergedOrders.length > 1
+    );
+    const mergedHeader = isMerged
+      ? `${selected.order_no} · PIN ${selected.pickup_code}`
+      : undefined;
+    const mergedBreakdown = isMerged
+      ? `${selected.mergedOrders!
+          .map((m) => `${m.order_no}: ${formatINR(m.balance_amount)}`)
+          .join(" + ")} = ${formatINR(balanceDue)}`
+      : undefined;
+
     pushDisplayState(paired, {
       status: "order_confirmed",
       customerFirstName: extractFirstName(selected.customer_name),
@@ -263,6 +294,8 @@ export function PickupTab({
       paymentMode,
       paymentRef,
       qrImageUrl: liveQrImageUrl,
+      mergedHeader,
+      mergedBreakdown,
       updatedAt: new Date().toISOString(),
     }).catch(() => {});
   }, [
@@ -315,30 +348,46 @@ export function PickupTab({
 
     setSubmitting(true);
     try {
-      const invoice = await completePreorderPickup({
-        preorderId: selected.id,
-        paymentMode,
-        payments,
-        upiAccountId: paymentMode === "Cash" ? null : (activeUpi?.id ?? null),
-        paymentRef,
-        clientOfflineId: `preorder-${selected.id}`,
-        editedItems: itemsModified
-          ? editLines.map((l) => ({
-              product_id: l.product_id,
-              quantity: l.quantity,
-              item_discount_amount: round2(
-                Math.max(0, (l.mrp - l.unit_price) * l.quantity)
-              ),
-            }))
-          : null,
-        extraDiscountAmount,
-        extraDiscountReason:
-          extraDiscountAmount > 0
-            ? extraDiscMode === "percent"
-              ? `${rawExtraDisc}% pickup discount`
-              : `₹${extraDiscountAmount} pickup discount`
-            : null,
-      });
+      const isMerged = Boolean(selected.mergedIds && selected.mergedIds.length > 1);
+      const editedPayload = itemsModified
+        ? editLines.map((l) => ({
+            product_id: l.product_id,
+            quantity: l.quantity,
+            item_discount_amount: round2(
+              Math.max(0, (l.mrp - l.unit_price) * l.quantity)
+            ),
+          }))
+        : null;
+      const extraReason =
+        extraDiscountAmount > 0
+          ? extraDiscMode === "percent"
+            ? `${rawExtraDisc}% pickup discount`
+            : `₹${extraDiscountAmount} pickup discount`
+          : null;
+
+      const invoice = isMerged
+        ? await completeMergedPreorderPickup({
+            preorderIds: selected.mergedIds!,
+            paymentMode,
+            payments,
+            upiAccountId: paymentMode === "Cash" ? null : (activeUpi?.id ?? null),
+            paymentRef,
+            clientOfflineId: `merged-preorder-${selected.mergedIds!.join("-")}`,
+            editedItems: editedPayload,
+            extraDiscountAmount,
+            extraDiscountReason: extraReason,
+          })
+        : await completePreorderPickup({
+            preorderId: selected.id,
+            paymentMode,
+            payments,
+            upiAccountId: paymentMode === "Cash" ? null : (activeUpi?.id ?? null),
+            paymentRef,
+            clientOfflineId: `preorder-${selected.id}`,
+            editedItems: editedPayload,
+            extraDiscountAmount,
+            extraDiscountReason: extraReason,
+          });
 
       // Trigger 6-second green celebration on connected Customer Display (/display)
       const paired = getPairedDisplay();
@@ -402,6 +451,32 @@ export function PickupTab({
             <strong>{selected.customer_name}</strong> · {selected.customer_phone}
             {selected.customer_email ? ` · ${selected.customer_email}` : ""}
           </div>
+
+          {selected.mergedOrders && selected.mergedOrders.length > 1 && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-950">
+                  Merged Payment Breakdown ({selected.mergedOrders.length} Orders)
+                </span>
+                <span className="font-mono text-[11px] font-bold text-amber-900">
+                  PIN: {selected.pickup_code}
+                </span>
+              </div>
+              <div className="font-mono text-xs sm:text-sm font-extrabold text-mahogany">
+                {selected.mergedOrders
+                  .map((m) => `${m.order_no} (${formatINR(m.balance_amount)})`)
+                  .join(" + ")}{" "}
+                = {formatINR(balanceDue)}
+              </div>
+              <div className="text-[11px] text-amber-900/85">
+                Combined Advance Paid:{" "}
+                {selected.mergedOrders
+                  .map((m) => formatINR(m.advance_amount))
+                  .join(" + ")}{" "}
+                = <strong>{formatINR(advancePaid)}</strong>
+              </div>
+            </div>
+          )}
 
           {/* Editable Pre-Order Items */}
           <div className="bg-parchment rounded-xl p-3 space-y-2">
@@ -811,11 +886,24 @@ export function PickupTab({
                       <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-pine/15 text-pine">
                         Approved
                       </span>
+                      {po.mergedOrders && po.mergedOrders.length > 1 && (
+                        <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-950 border border-amber-300">
+                          Merged · {po.mergedOrders.length} Orders
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-espresso/75 mt-1">
                       <strong>{po.customer_name}</strong> · {po.customer_phone}{" "}
                       · {po.pickup_date}
                     </div>
+                    {po.mergedOrders && po.mergedOrders.length > 1 && (
+                      <div className="mt-1.5 inline-block px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 font-mono text-[11px] font-bold text-amber-950">
+                        {po.mergedOrders
+                          .map((m) => `${m.order_no}: ${formatINR(m.balance_amount)}`)
+                          .join(" + ")}{" "}
+                        = {formatINR(poBalance)}
+                      </div>
+                    )}
                   </div>
                   <div className="text-right shrink-0">
                     <div className="text-lg font-extrabold text-cranberry">

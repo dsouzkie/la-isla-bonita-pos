@@ -341,6 +341,12 @@ export default function CustomerDisplayPage() {
                   <h1 className="font-serif text-2xl sm:text-3xl xl:text-4xl font-bold text-mahogany leading-tight truncate">
                     {firstName ? `Hello, ${firstName}!` : "Hello!"}
                   </h1>
+                  {displayState.mergedHeader && (
+                    <div className="inline-flex items-center gap-1.5 mt-1 px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-950 font-mono text-[11px] sm:text-xs font-extrabold">
+                      <span>Merged Orders:</span>
+                      <span>{displayState.mergedHeader}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -377,6 +383,11 @@ export default function CustomerDisplayPage() {
 
             {/* HUGE Amount Display */}
             <div className="pt-3 shrink-0 space-y-1">
+              {displayState.mergedBreakdown && (
+                <div className="mb-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 font-mono text-xs sm:text-sm font-extrabold">
+                  {displayState.mergedBreakdown}
+                </div>
+              )}
               <p className="text-xs sm:text-sm font-bold uppercase tracking-widest text-espresso/60">
                 {displayState.paymentMode === "Split"
                   ? "Amount to Scan via UPI"
