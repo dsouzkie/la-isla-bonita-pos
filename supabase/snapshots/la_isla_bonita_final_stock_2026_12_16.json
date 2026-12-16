@@ -1,0 +1,394 @@
+[
+  {
+    "sku": "MRC-CND-001",
+    "name": "Brown & White Straight Candle Holder",
+    "stock_qty": 1,
+    "cost_price": "750.00",
+    "selling_price": "1600.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-CND-002",
+    "name": "Brown & White Candle Holder with RedHF",
+    "stock_qty": 1,
+    "cost_price": "550.00",
+    "selling_price": "1500.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-CND-003",
+    "name": "4-Piece Red Metallic Candles",
+    "stock_qty": 1,
+    "cost_price": "170.00",
+    "selling_price": "500.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-CND-004",
+    "name": "Red Candle (Big)",
+    "stock_qty": 1,
+    "cost_price": "100.00",
+    "selling_price": "120.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-CND-005",
+    "name": "Red Candle (Medium)",
+    "stock_qty": 1,
+    "cost_price": "80.00",
+    "selling_price": "100.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-CND-006",
+    "name": "Red Candle (Small)",
+    "stock_qty": 1,
+    "cost_price": "50.00",
+    "selling_price": "80.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-CND-007",
+    "name": "Glass candle holder [Set of 2] Matka",
+    "stock_qty": 1,
+    "cost_price": "400.00",
+    "selling_price": "650.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-CND-008",
+    "name": "Glass candle holder [Set of 2] Tube",
+    "stock_qty": 1,
+    "cost_price": "400.00",
+    "selling_price": "650.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-CND-009",
+    "name": "Glass candle holder [Set of 2] Round",
+    "stock_qty": 2,
+    "cost_price": "600.00",
+    "selling_price": "1000.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-CND-010",
+    "name": "White metal candle holder [Set of 2]",
+    "stock_qty": 1,
+    "cost_price": "400.00",
+    "selling_price": "800.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-CND-011",
+    "name": "Glass candle holder wine [Set of 2]",
+    "stock_qty": 1,
+    "cost_price": "400.00",
+    "selling_price": "650.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-CND-012",
+    "name": "Long Wine Glass Candle Stand",
+    "stock_qty": 4,
+    "cost_price": "500.00",
+    "selling_price": "700.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-001",
+    "name": "Golden Reindeer",
+    "stock_qty": 1,
+    "cost_price": "400.00",
+    "selling_price": "1250.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-002",
+    "name": "White Snowflake",
+    "stock_qty": 1,
+    "cost_price": "100.00",
+    "selling_price": "250.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-003",
+    "name": "Silver Glass Balls [Set of 12]",
+    "stock_qty": 1,
+    "cost_price": "380.00",
+    "selling_price": "550.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-004",
+    "name": "Golden Glass Balls [ Set of 6]",
+    "stock_qty": 1,
+    "cost_price": "400.00",
+    "selling_price": "800.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-005",
+    "name": "Red Ball Hanging ( cone n cherry)",
+    "stock_qty": 2,
+    "cost_price": "120.00",
+    "selling_price": "200.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-006",
+    "name": "Nut Cracker",
+    "stock_qty": 2,
+    "cost_price": "500.00",
+    "selling_price": "1500.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-007",
+    "name": "White Big Ball (Set of 8)",
+    "stock_qty": 3,
+    "cost_price": "180.00",
+    "selling_price": "300.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-008",
+    "name": "Coloured Ball (Set of 3)",
+    "stock_qty": 2,
+    "cost_price": "200.00",
+    "selling_price": "400.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-009",
+    "name": "Santa Snow",
+    "stock_qty": 1,
+    "cost_price": "550.00",
+    "selling_price": "900.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-010",
+    "name": "Table Centre Piece (Candle Stand)",
+    "stock_qty": 2,
+    "cost_price": "120.00",
+    "selling_price": "250.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-011",
+    "name": "White Snow Ball (Set of 3)",
+    "stock_qty": 2,
+    "cost_price": "250.00",
+    "selling_price": "450.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-012",
+    "name": "Big Brown Bell with Cherry",
+    "stock_qty": 1,
+    "cost_price": "1100.00",
+    "selling_price": "2000.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-013",
+    "name": "Jute Flowers",
+    "stock_qty": 9,
+    "cost_price": "150.00",
+    "selling_price": "200.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-014",
+    "name": "Big Wreath with Red Cherries (1 Cone)",
+    "stock_qty": 1,
+    "cost_price": "1500.00",
+    "selling_price": "3000.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-015",
+    "name": "Medium Green Wreath with RF and GC",
+    "stock_qty": 1,
+    "cost_price": "950.00",
+    "selling_price": "1500.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-016",
+    "name": "White Wreath with Bow",
+    "stock_qty": 1,
+    "cost_price": "700.00",
+    "selling_price": "1000.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-017",
+    "name": "Small Wreath",
+    "stock_qty": 1,
+    "cost_price": "250.00",
+    "selling_price": "400.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-018",
+    "name": "Table Wreath",
+    "stock_qty": 1,
+    "cost_price": "2000.00",
+    "selling_price": "3500.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-019",
+    "name": "Big Golden Bow",
+    "stock_qty": 1,
+    "cost_price": "200.00",
+    "selling_price": "300.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-020",
+    "name": "Santa Stocking",
+    "stock_qty": 1,
+    "cost_price": "280.00",
+    "selling_price": "480.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-021",
+    "name": "Tree green ferns with pine stand",
+    "stock_qty": 1,
+    "cost_price": "250.00",
+    "selling_price": "400.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-022",
+    "name": "Red Velvet star with gold hanger",
+    "stock_qty": 1,
+    "cost_price": "180.00",
+    "selling_price": "250.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-023",
+    "name": "Red Stocking box",
+    "stock_qty": 1,
+    "cost_price": "180.00",
+    "selling_price": "250.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-024",
+    "name": "Small snowman (plastic)",
+    "stock_qty": 2,
+    "cost_price": "180.00",
+    "selling_price": "360.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-025",
+    "name": "White small wreath",
+    "stock_qty": 2,
+    "cost_price": "100.00",
+    "selling_price": "150.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-026",
+    "name": "Tree Gold & Green",
+    "stock_qty": 1,
+    "cost_price": "550.00",
+    "selling_price": "1000.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-027",
+    "name": "Big white wreath",
+    "stock_qty": 1,
+    "cost_price": "950.00",
+    "selling_price": "1700.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-028",
+    "name": "White big bell",
+    "stock_qty": 1,
+    "cost_price": "750.00",
+    "selling_price": "1000.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-029",
+    "name": "Red Velvet bell",
+    "stock_qty": 1,
+    "cost_price": "180.00",
+    "selling_price": "250.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-030",
+    "name": "Red Velvet Reindeer",
+    "stock_qty": 1,
+    "cost_price": "280.00",
+    "selling_price": "480.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-031",
+    "name": "Small Golden bow",
+    "stock_qty": 1,
+    "cost_price": "250.00",
+    "selling_price": "300.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-032",
+    "name": "Bells with M.C.",
+    "stock_qty": 1,
+    "cost_price": "250.00",
+    "selling_price": "350.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-033",
+    "name": "Red Velvet house hanging",
+    "stock_qty": 1,
+    "cost_price": "180.00",
+    "selling_price": "300.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-034",
+    "name": "Berry Bush Vase Bunch",
+    "stock_qty": 1,
+    "cost_price": "500.00",
+    "selling_price": "1500.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-035",
+    "name": "Nativity Set",
+    "stock_qty": 1,
+    "cost_price": "2000.00",
+    "selling_price": "4500.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-036",
+    "name": "House Box - White",
+    "stock_qty": 1,
+    "cost_price": "1500.00",
+    "selling_price": "2500.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  },
+  {
+    "sku": "MRC-DEC-037",
+    "name": "Golden Glass Ball (Set of 12)",
+    "stock_qty": 1,
+    "cost_price": "380.00",
+    "selling_price": "550.00",
+    "saved_at": "2026-12-16 10:08:40.659834+00"
+  }
+]
