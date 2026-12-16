@@ -35,6 +35,7 @@ import {
   adminMarkBulkDelivered,
   adminMarkBulkPaid,
   adminRejectPreorder,
+  adminTogglePreorderPacking,
   findPreorders,
   markPreorderT1Sent,
   markPreorderWhatsAppSent,
@@ -50,12 +51,35 @@ import type { Product } from "@/types/database";
 
 type ViewTab =
   | "review"
+  | "packing"
   | "wa_pending"
   | "wa_confirmed"
   | "t1_sent"
   | "bulk"
   | "delivery"
   | "closed";
+
+type PackingFilter =
+  | "all"
+  | "unpacked"
+  | "no_scroll"
+  | "done"
+  | "on_day"
+  | "off_day";
+
+const OFF_DAY_ORDER_NOS = new Set([
+  "BLK-0020",
+  "BLK-0021",
+  "BLK-0033",
+  "BLK-0051",
+  "JR-0011",
+  "JR-0063",
+  "JR-0032",
+  "JR-0044",
+  "JR-0046",
+  "JR-0019",
+  "JR-0050",
+]);
 
 function buildDeliveredWhatsAppUrl(params: {
   phone: string;
@@ -218,6 +242,9 @@ export default function PreordersPage() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<ViewTab>("review");
   const [reviewSearch, setReviewSearch] = useState("");
+  const [packingSearch, setPackingSearch] = useState("");
+  const [packingFilter, setPackingFilter] = useState<PackingFilter>("all");
+  const [savingPackKey, setSavingPackKey] = useState<string | null>(null);
   const [didAutoSelectVerify, setDidAutoSelectVerify] = useState(false);
   const [search, setSearch] = useState("");
   const [busyVerifyId, setBusyVerifyId] = useState<string | null>(null);
@@ -271,6 +298,77 @@ export default function PreordersPage() {
       setLoading(false);
     }
   }, [isAdmin, didAutoSelectVerify]);
+
+  const handleTogglePacking = async (
+    po: PreorderRecord,
+    field: "is_packed" | "scroll_put_in"
+  ) => {
+    const nextVal = !Boolean(po[field]);
+    const key = `${po.id}:${field}`;
+    setSavingPackKey(key);
+    setOrders((prev) =>
+      prev.map((o) => (o.id === po.id ? { ...o, [field]: nextVal } : o))
+    );
+    try {
+      await adminTogglePreorderPacking(po.id, { [field]: nextVal });
+    } catch (err) {
+      setOrders((prev) =>
+        prev.map((o) => (o.id === po.id ? { ...o, [field]: !nextVal } : o))
+      );
+      setToast({
+        type: "err",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Could not save packing status. Please try again.",
+      });
+    } finally {
+      setSavingPackKey(null);
+    }
+  };
+
+  const packingOrders = useMemo(() => {
+    return orders
+      .filter((o) => o.status !== "cancelled" && o.status !== "no_show")
+      .sort((a, b) => {
+        const aBulk = a.is_bulk_order ? 1 : 0;
+        const bBulk = b.is_bulk_order ? 1 : 0;
+        if (aBulk !== bBulk) return aBulk - bBulk;
+        return a.order_no.localeCompare(b.order_no);
+      });
+  }, [orders]);
+
+  const packingStats = useMemo(() => {
+    const total = packingOrders.length;
+    const packed = packingOrders.filter((o) => Boolean(o.is_packed)).length;
+    const scroll = packingOrders.filter((o) => Boolean(o.scroll_put_in)).length;
+    const both = packingOrders.filter(
+      (o) => Boolean(o.is_packed) && Boolean(o.scroll_put_in)
+    ).length;
+    return { total, packed, scroll, both };
+  }, [packingOrders]);
+
+  const filteredPackingOrders = useMemo(() => {
+    const q = packingSearch.trim().toLowerCase();
+    return packingOrders.filter((o) => {
+      const isOffDay = Boolean(o.is_bulk_order) || OFF_DAY_ORDER_NOS.has(o.order_no);
+      const isPacked = Boolean(o.is_packed);
+      const hasScroll = Boolean(o.scroll_put_in);
+      if (packingFilter === "unpacked" && isPacked) return false;
+      if (packingFilter === "no_scroll" && hasScroll) return false;
+      if (packingFilter === "done" && !(isPacked && hasScroll)) return false;
+      if (packingFilter === "on_day" && isOffDay) return false;
+      if (packingFilter === "off_day" && !isOffDay) return false;
+      if (!q) return true;
+      return (
+        o.order_no.toLowerCase().includes(q) ||
+        o.pickup_code.toLowerCase().includes(q) ||
+        o.customer_name.toLowerCase().includes(q) ||
+        o.customer_phone.toLowerCase().includes(q) ||
+        o.items.some((it) => it.product_name.toLowerCase().includes(q))
+      );
+    });
+  }, [packingOrders, packingSearch, packingFilter]);
 
   const handleApprovePreorder = async (order: AdminPreorderRecord) => {
     setBusyVerifyId(order.id);
@@ -1042,6 +1140,7 @@ export default function PreordersPage() {
             isAdmin
               ? ([
                   { id: "review", label: "Pre-Order Stats", count: reviewStats.totalOrders },
+                  { id: "packing", label: "Packing Checker", count: packingStats.both },
                   { id: "wa_pending", label: "1. Send WhatsApp", count: waCounts.pending },
                   { id: "wa_confirmed", label: "2. WA Confirmed / T-1", count: waCounts.confirmed },
                   { id: "t1_sent", label: "3. Final Pickup (T-1 Sent)", count: waCounts.t1Sent },
@@ -1372,6 +1471,218 @@ export default function PreordersPage() {
                   </div>
                 </div>
               </>
+            )}
+          </div>
+        ) : tab === "packing" ? (
+          <div className="space-y-4">
+            {/* Live Packing Progress Cards */}
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+              <div className="bg-white rounded-2xl border border-border-warm p-3.5 shadow-xs">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-espresso/60">
+                  Order Packed
+                </div>
+                <div className="font-mono text-2xl sm:text-3xl font-black text-mahogany mt-1">
+                  {packingStats.packed}
+                  <span className="text-sm font-bold text-espresso/50">
+                    /{packingStats.total}
+                  </span>
+                </div>
+              </div>
+              <div className="bg-white rounded-2xl border border-border-warm p-3.5 shadow-xs">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-espresso/60">
+                  Scroll Put In
+                </div>
+                <div className="font-mono text-2xl sm:text-3xl font-black text-mahogany mt-1">
+                  {packingStats.scroll}
+                  <span className="text-sm font-bold text-espresso/50">
+                    /{packingStats.total}
+                  </span>
+                </div>
+              </div>
+              <div className="bg-pine/10 rounded-2xl border border-pine/30 p-3.5 shadow-xs">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-pine">
+                  100% Ready
+                </div>
+                <div className="font-mono text-2xl sm:text-3xl font-black text-pine mt-1">
+                  {packingStats.both}
+                  <span className="text-sm font-bold text-pine/70">
+                    /{packingStats.total}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Search & Quick Filters */}
+            <div className="bg-white rounded-2xl border border-border-warm p-3.5 space-y-3 shadow-xs">
+              <div className="relative">
+                <Search className="w-4 h-4 text-espresso/45 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="search"
+                  value={packingSearch}
+                  onChange={(e) => setPackingSearch(e.target.value)}
+                  placeholder="Search order no, pickup PIN, customer name, cake…"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-parchment border border-border-warm text-sm"
+                />
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: "all", label: `All (${packingStats.total})` },
+                    {
+                      id: "unpacked",
+                      label: `Needs Packing (${packingStats.total - packingStats.packed})`,
+                    },
+                    {
+                      id: "no_scroll",
+                      label: `Needs Scroll (${packingStats.total - packingStats.scroll})`,
+                    },
+                    { id: "done", label: `All Done (${packingStats.both})` },
+                    { id: "on_day", label: "On Day" },
+                    { id: "off_day", label: "Off Day" },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setPackingFilter(f.id)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+                      packingFilter === f.id
+                        ? "bg-mahogany text-parchment"
+                        : "bg-parchment text-espresso/80 border border-border-warm"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Packing Checklist Cards (All Pre-Orders + Bulk Orders) */}
+            {loading ? (
+              <div className="py-10 text-center text-sm text-espresso/60">
+                Loading packing checklist…
+              </div>
+            ) : filteredPackingOrders.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-border-warm p-10 text-center text-sm text-espresso/65">
+                No matching orders in this filter.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {filteredPackingOrders.map((po) => {
+                  const isPacked = Boolean(po.is_packed);
+                  const hasScroll = Boolean(po.scroll_put_in);
+                  const isFullyReady = isPacked && hasScroll;
+                  const isOffDay =
+                    Boolean(po.is_bulk_order) || OFF_DAY_ORDER_NOS.has(po.order_no);
+
+                  return (
+                    <div
+                      key={po.id}
+                      className={`rounded-2xl border p-3.5 sm:p-4 shadow-xs transition-colors ${
+                        isFullyReady
+                          ? "bg-pine/8 border-pine/35"
+                          : "bg-white border-border-warm"
+                      }`}
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="min-w-0 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-xs font-extrabold px-2 py-0.5 rounded-md bg-mahogany text-parchment">
+                              {po.order_no}
+                            </span>
+                            <span className="font-mono text-xs font-black px-2 py-0.5 rounded-md bg-gold/25 border border-gold/60 text-mahogany">
+                              PIN {po.pickup_code}
+                            </span>
+                            <span
+                              className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
+                                isOffDay
+                                  ? "bg-amber-100 text-amber-900 border border-amber-300"
+                                  : "bg-pine/15 text-pine border border-pine/30"
+                              }`}
+                            >
+                              {isOffDay ? "Off Day" : "On Day"}
+                            </span>
+                            {po.is_bulk_order && (
+                              <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-cranberry/15 text-cranberry">
+                                Bulk
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="font-bold text-base text-espresso">
+                            {po.customer_name}{" "}
+                            <span className="font-mono text-xs font-medium text-espresso/60">
+                              · {po.customer_phone}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap gap-1.5 pt-0.5">
+                            {po.items.map((it) => (
+                              <span
+                                key={it.id}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-parchment border border-border-warm text-xs font-semibold text-espresso"
+                              >
+                                <span>{baseCakeName(it.product_name)}</span>
+                                <span className="font-mono font-black text-mahogany">
+                                  {it.weight_size ? `(${it.weight_size.split(" ")[0]})` : ""} ×
+                                  {it.quantity}
+                                </span>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Two Persistent Digital Checkboxes */}
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={savingPackKey === `${po.id}:is_packed`}
+                            onClick={() => handleTogglePacking(po, "is_packed")}
+                            className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border-2 font-extrabold text-xs cursor-pointer transition-all ${
+                              isPacked
+                                ? "bg-pine border-pine text-white shadow-xs"
+                                : "bg-parchment border-border-warm text-espresso hover:border-mahogany"
+                            }`}
+                          >
+                            <span
+                              className={`w-4 h-4 rounded flex items-center justify-center border ${
+                                isPacked
+                                  ? "bg-white text-pine border-white"
+                                  : "bg-white border-espresso/40"
+                              }`}
+                            >
+                              {isPacked && <Check className="w-3 h-3 stroke-[3]" />}
+                            </span>
+                            <span>Order Packed</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={savingPackKey === `${po.id}:scroll_put_in`}
+                            onClick={() => handleTogglePacking(po, "scroll_put_in")}
+                            className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border-2 font-extrabold text-xs cursor-pointer transition-all ${
+                              hasScroll
+                                ? "bg-mahogany border-mahogany text-parchment shadow-xs"
+                                : "bg-parchment border-border-warm text-espresso hover:border-mahogany"
+                            }`}
+                          >
+                            <span
+                              className={`w-4 h-4 rounded flex items-center justify-center border ${
+                                hasScroll
+                                  ? "bg-gold text-mahogany border-gold"
+                                  : "bg-white border-espresso/40"
+                              }`}
+                            >
+                              {hasScroll && <Check className="w-3 h-3 stroke-[3]" />}
+                            </span>
+                            <span>Scroll Put In</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </div>
         ) : (

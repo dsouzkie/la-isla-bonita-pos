@@ -51,6 +51,8 @@ export interface PreorderRecord {
   whatsapp_confirmed_sent_at?: string | null;
   reminder_sent_at?: string | null;
   delivered_at?: string | null;
+  is_packed?: boolean;
+  scroll_put_in?: boolean;
   invoice_id: string | null;
   created_at: string;
   items: PreorderItemRecord[];
@@ -376,6 +378,33 @@ export async function adminMarkBulkDelivered(preorderId: string): Promise<{
   });
   if (error) throw new Error(error.message);
   return data as { order_no: string; delivered?: boolean };
+}
+
+export async function adminTogglePreorderPacking(
+  preorderId: string,
+  updates: { is_packed?: boolean; scroll_put_in?: boolean }
+): Promise<{
+  id: string;
+  order_no: string;
+  is_packed: boolean;
+  scroll_put_in: boolean;
+}> {
+  if (!isSupabaseConfigured()) {
+    throw new Error("Requires live Supabase connection.");
+  }
+  const supabase = getSupabaseBrowserClient()!;
+  const { data, error } = await supabase.rpc("admin_toggle_preorder_packing", {
+    p_preorder_id: preorderId,
+    p_is_packed: updates.is_packed ?? null,
+    p_scroll_put_in: updates.scroll_put_in ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return data as {
+    id: string;
+    order_no: string;
+    is_packed: boolean;
+    scroll_put_in: boolean;
+  };
 }
 
 export async function adminCreateBulkPreorder(input: {
