@@ -187,6 +187,22 @@ export interface MergedPreorderRecord extends PreorderRecord {
   mergedOrders?: MergedOrderSlice[];
 }
 
+export function isOffDayPreorder(
+  po: Pick<PreorderRecord, "is_bulk_order" | "delivery_address" | "customer_name">
+): boolean {
+  if (po.is_bulk_order || po.delivery_address) return true;
+  const n = (po.customer_name || "").toLowerCase();
+  return (
+    n.includes("nilima") ||
+    n.includes("chithra") ||
+    n.includes("charitha") ||
+    n.includes("ryan") ||
+    n.includes("shubh") ||
+    n.includes("rashmi") ||
+    n.includes("sharat")
+  );
+}
+
 /**
  * Merges active (booked/ready) non-bulk pre-orders belonging to the same customer
  * (same 10-digit phone) into a single consolidated pickup card so staff collect

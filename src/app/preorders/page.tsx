@@ -37,6 +37,7 @@ import {
   adminRejectPreorder,
   adminTogglePreorderPacking,
   findPreorders,
+  isOffDayPreorder,
   markPreorderT1Sent,
   markPreorderWhatsAppSent,
   sendPreorderVerifiedEmail,
@@ -1558,7 +1559,11 @@ export default function PreordersPage() {
                             {canCollectFromLookup && (
                               <td className="py-2.5 pl-3 text-right whitespace-nowrap">
                                 {["booked", "ready"].includes(o.status) &&
-                                !(o.is_bulk_order || o.delivery_address) ? (
+                                isOffDayPreorder(o) ? (
+                                  <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-parchment border border-border-warm text-espresso/55 text-[11px] font-bold cursor-not-allowed">
+                                    Off Day (Disabled)
+                                  </span>
+                                ) : ["booked", "ready"].includes(o.status) ? (
                                   <Link
                                     href={`/pos?pickup=${encodeURIComponent(o.order_no)}`}
                                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-pine hover:bg-pine/90 text-white font-bold text-xs shadow-xs"
@@ -1572,9 +1577,7 @@ export default function PreordersPage() {
                                   </span>
                                 ) : (
                                   <span className="text-[11px] text-espresso/50">
-                                    {o.is_bulk_order || o.delivery_address
-                                      ? "Delivery"
-                                      : o.status.replace("_", " ")}
+                                    {o.status.replace("_", " ")}
                                   </span>
                                 )}
                               </td>

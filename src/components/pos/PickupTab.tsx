@@ -29,6 +29,7 @@ import {
   completePreorderPickup,
   findPreorders,
   groupMergedPreorders,
+  isOffDayPreorder,
   type MergedPreorderRecord,
 } from "@/lib/repositories/preorders";
 import { listProducts } from "@/lib/repositories/products";
@@ -478,168 +479,39 @@ export function PickupTab({
             </div>
           )}
 
-          {/* Editable Pre-Order Items */}
+          {/* Locked Pre-Order Items (Read-Only — agreed items & total cannot be modified at pickup) */}
           <div className="bg-parchment rounded-xl p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-mahogany">
-                Order Items ({editLines.reduce((s, l) => s + l.quantity, 0)})
+                Order Items ({editLines.reduce((s, l) => s + l.quantity, 0)}) · Locked
               </span>
-              <button
-                type="button"
-                onClick={() => setShowAddPicker((v) => !v)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-mahogany text-parchment text-[11px] font-bold cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{showAddPicker ? "Close" : "Add Item"}</span>
-              </button>
             </div>
 
-            {showAddPicker && (
-              <div className="p-2.5 rounded-xl bg-white border border-border-warm space-y-2">
-                <input
-                  type="search"
-                  value={addSearch}
-                  onChange={(e) => setAddSearch(e.target.value)}
-                  placeholder="Search any product to add (cakes, gifts…)"
-                  className="w-full px-3 py-2 rounded-lg bg-parchment border border-border-warm text-xs"
-                />
-                <div className="max-h-40 overflow-y-auto divide-y divide-parchment-deep">
-                  {catalogProducts
-                    .filter((p) => {
-                      const q = addSearch.trim().toLowerCase();
-                      if (!q) return true;
-                      return (
-                        p.name.toLowerCase().includes(q) ||
-                        p.sku.toLowerCase().includes(q)
-                      );
-                    })
-                    .slice(0, 12)
-                    .map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => addCatalogProduct(p)}
-                        className="w-full py-2 px-1 flex items-center justify-between text-left hover:bg-parchment/70 text-xs cursor-pointer"
-                      >
-                        <span className="font-semibold text-espresso truncate pr-2">
-                          {p.name}
-                          {p.weight_size ? ` (${p.weight_size})` : ""}
-                        </span>
-                        <span className="font-mono font-bold text-pine shrink-0">
-                          + {formatINR(p.selling_price)}
-                        </span>
-                      </button>
-                    ))}
-                </div>
-              </div>
-            )}
-
-            {editLines.length === 0 ? (
-              <div className="text-xs text-cranberry font-bold py-2 text-center">
-                No items left — tap &quot;Add Item&quot; to add products.
-              </div>
-            ) : (
-              <div className="divide-y divide-border-warm/60">
-                {editLines.map((it) => (
-                  <div
-                    key={it.product_id}
-                    className="py-2 flex items-center justify-between gap-2 text-xs"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="font-semibold text-espresso break-words leading-snug">
-                        {it.product_name}
-                      </div>
-                      <div className="text-[11px] text-espresso/65">
-                        {formatINR(it.unit_price)} each
-                        {it.unit_price < it.mrp && (
-                          <span className="ml-1 line-through opacity-60">
-                            {formatINR(it.mrp)}
-                          </span>
-                        )}
-                      </div>
+            <div className="divide-y divide-border-warm/60">
+              {editLines.map((it, idx) => (
+                <div
+                  key={`${it.product_id}-${idx}`}
+                  className="py-2 flex items-center justify-between gap-2 text-xs"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold text-espresso break-words leading-snug">
+                      {it.product_name}
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => updateLineQty(it.product_id, -1)}
-                        className="w-7 h-7 rounded-lg bg-white border border-border-warm flex items-center justify-center cursor-pointer"
-                        aria-label="Decrease quantity"
-                      >
-                        {it.quantity === 1 ? (
-                          <Trash2 className="w-3.5 h-3.5 text-cranberry" />
-                        ) : (
-                          <Minus className="w-3.5 h-3.5" />
-                        )}
-                      </button>
-                      <span className="w-5 text-center font-extrabold">
-                        {it.quantity}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => updateLineQty(it.product_id, 1)}
-                        className="w-7 h-7 rounded-lg bg-mahogany text-parchment flex items-center justify-center cursor-pointer"
-                        aria-label="Increase quantity"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                      <span className="font-mono font-bold text-mahogany w-14 text-right">
-                        {formatINR(round2(it.unit_price * it.quantity))}
-                      </span>
+                    <div className="text-[11px] text-espresso/65">
+                      {formatINR(it.unit_price)} × {it.quantity}
+                      {it.unit_price < it.mrp && (
+                        <span className="ml-1 line-through opacity-60">
+                          {formatINR(it.mrp)}
+                        </span>
+                      )}
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
-
-            {/* Extra Discount at Pickup */}
-            <div className="pt-2 border-t border-border-warm flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-mahogany inline-flex items-center gap-1">
-                <Percent className="w-3.5 h-3.5 text-cranberry" />
-                <span>Extra Pickup Discount</span>
-              </span>
-              <div className="flex items-center gap-1.5">
-                <div className="inline-flex rounded-lg overflow-hidden border border-border-warm bg-white text-[11px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setExtraDiscMode("flat")}
-                    className={`px-2 py-1 cursor-pointer ${
-                      extraDiscMode === "flat"
-                        ? "bg-mahogany text-parchment"
-                        : "text-espresso/70"
-                    }`}
-                  >
-                    ₹
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setExtraDiscMode("percent")}
-                    className={`px-2 py-1 cursor-pointer ${
-                      extraDiscMode === "percent"
-                        ? "bg-mahogany text-parchment"
-                        : "text-espresso/70"
-                    }`}
-                  >
-                    %
-                  </button>
+                  <span className="font-mono font-bold text-mahogany shrink-0">
+                    {formatINR(round2(it.unit_price * it.quantity))}
+                  </span>
                 </div>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={extraDiscInput}
-                  onChange={(e) => setExtraDiscInput(e.target.value)}
-                  placeholder="0"
-                  className="w-20 px-2.5 py-1 rounded-lg bg-white border border-border-warm text-xs font-mono font-bold text-right"
-                />
-              </div>
+              ))}
             </div>
-
-            {extraDiscountAmount > 0 && (
-              <div className="flex justify-between text-xs font-bold text-pine">
-                <span>Extra Pickup Discount Applied</span>
-                <span>−{formatINR(extraDiscountAmount)}</span>
-              </div>
-            )}
           </div>
         </div>
 
@@ -866,6 +738,7 @@ export function PickupTab({
       ) : (
         <div className="space-y-2.5">
           {orders.map((po) => {
+            const offDay = isOffDayPreorder(po);
             const collectible = ["booked", "ready"].includes(po.status);
             const poBalance = round2(po.balance_amount ?? po.total);
             const poAdvance = round2(po.advance_amount ?? 0);
@@ -886,6 +759,11 @@ export function PickupTab({
                       <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-pine/15 text-pine">
                         Approved
                       </span>
+                      {offDay && (
+                        <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-slate-200 text-slate-800 border border-slate-300">
+                          Off Day
+                        </span>
+                      )}
                       {po.mergedOrders && po.mergedOrders.length > 1 && (
                         <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-950 border border-amber-300">
                           Merged · {po.mergedOrders.length} Orders
@@ -918,13 +796,23 @@ export function PickupTab({
                 </div>
 
                 {collectible ? (
-                  <button
-                    type="button"
-                    onClick={() => openPaymentFor(po)}
-                    className="w-full py-3 rounded-xl bg-pine text-white font-bold text-sm cursor-pointer"
-                  >
-                    Collect Balance &amp; Show on Screen · {formatINR(poBalance)}
-                  </button>
+                  offDay ? (
+                    <button
+                      type="button"
+                      disabled
+                      className="w-full py-3 rounded-xl bg-parchment border border-border-warm text-espresso/50 font-bold text-sm cursor-not-allowed"
+                    >
+                      Off-Day Order · Collect Balance Disabled ({formatINR(poBalance)})
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => openPaymentFor(po)}
+                      className="w-full py-3 rounded-xl bg-pine text-white font-bold text-sm cursor-pointer"
+                    >
+                      Collect Balance &amp; Show on Screen · {formatINR(poBalance)}
+                    </button>
+                  )
                 ) : (
                   <p className="text-xs text-espresso/60 italic">
                     {po.status === "picked_up"
